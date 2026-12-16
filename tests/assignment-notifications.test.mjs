@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {ownAssignmentNotifications,unreadBadge} from '../src/utils/notifications.js';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const bell=read('../src/components/NotificationBell.jsx');
+const contact=read('../src/pages/ContactLookup.jsx');
+const inbox=read('../src/pages/Inbox.jsx');
+const detail=read('../src/pages/TicketDetail.jsx');
+const tickets=read('../src/pages/Tickets.jsx');
+const service=read('../src/services/notificationService.jsx');
+test('unread badge increments, hides zero, caps display at 99+',()=>{for(const n of [1,2,3,99])assert.equal(unreadBadge(n),String(n));assert.equal(unreadBadge(0),'');assert.equal(unreadBadge(100),'99+');assert.equal(unreadBadge(-1),'');});
+test('only recipient sees assignment notifications',()=>{const rows=[{id:'1',recipientUserId:'saqeeb'},{id:'2',recipientUserId:'waruna'}];assert.deepEqual(ownAssignmentNotifications({id:'saqeeb'},rows),[rows[0]]);assert.deepEqual(ownAssignmentNotifications({id:'waruna'},rows),[rows[1]]);assert.deepEqual(ownAssignmentNotifications(null,rows),[]);});
+test('bell uses session-specific 5 second polling and checks session before opening',()=>{assert.ok(bell.includes('assignment-notifications:${sessionId}:${user?.id}'));assert.ok(bell.includes('allowed,5000'));assert.ok(bell.includes('getSession()?.id!==sessionId'));});
+test('notification read API and open ticket action are connected',()=>{assert.ok(service.includes("const path='/notifications/assignments'"));assert.ok(service.includes('`${path}/${id}/read`'));assert.ok(service.includes('`${path}/read-all`'));assert.ok(bell.includes('nav(`/tickets/${item.ticketId}`)'));});
+test('reminders are retained and the notification panel fits mobile screens',()=>{assert.ok(bell.includes('to="/reminders"'));assert.ok(bell.includes('fixed inset-x-2'));assert.ok(bell.includes('overflow-y-auto'));});
+test('new caller can explicitly create a ticket while real OPEN tickets are prioritized',()=>{assert.ok(contact.includes('known.find(activeTicket)'));assert.ok(contact.includes('tickets?newPhone='));assert.ok(contact.includes('value={chosen.status}'));assert.ok(contact.includes('Open ticket'));assert.ok(contact.includes('New ticket'));});
+test('inbox and ticket detail expose open action and real status at every size',()=>{assert.ok(inbox.includes('to={`/tickets/${r.ticketId}`}'));assert.ok(inbox.includes('Open ticket'));assert.ok(detail.includes('back="/tickets"><StatusBadge value={t.status}/>'));assert.ok(detail.includes('grid-cols-1'));assert.ok(tickets.includes('New ticket status <StatusBadge value="OPEN"/>'));});

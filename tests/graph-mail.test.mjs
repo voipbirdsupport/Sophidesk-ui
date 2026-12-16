@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mailDefaults,changeMailSetting,mailFields,mailSecretKeys,mailIdentityChanged,isGraphMail} from '../src/utils/mailFields.js';
+import {settingsPayload} from '../src/utils/providerFields.js';
+const graph=()=>changeMailSetting(mailDefaults(),'mailProvider','MICROSOFT_365');
+test('Microsoft Graph is default and hides IMAP/SMTP',()=>{const s=graph();assert.ok(isGraphMail(s));assert.ok(!mailFields(s).some(x=>x.key==='imapHost'||x.key==='smtpHost'));assert.deepEqual(mailSecretKeys(s),['clientSecret']);});
+test('Graph form requires Azure IDs and derives username',()=>{const s=changeMailSetting(graph(),'mailbox','support@example.com');assert.equal(s.username,s.mailbox);assert.ok(mailFields(s).some(x=>x.key==='clientId'&&x.required));assert.ok(mailFields(s).some(x=>x.key==='tenantId'&&x.required));});
+test('Graph payload never posts refresh tokens or transport fields',()=>{const p=settingsPayload('EMAIL_SMTP_IMAP',{...graph(),smtpHost:'bad',clientSecret:'secret',refreshToken:'private'});assert.ok(!('smtpHost' in p));assert.ok(!('refreshToken' in p));assert.ok(!('clientSecret' in p));});
+test('switching legacy to Graph changes credential identity and defaults new only',()=>{let s=changeMailSetting(graph(),'mailAuthMode','OAUTH2_CLIENT_CREDENTIALS');s.initialImport='ALL';const g=changeMailSetting(s,'mailAuthMode','GRAPH_OAUTH2');assert.ok(mailIdentityChanged(s,g));assert.equal(g.initialImport,'NEW_ONLY');});
+test('switching Graph to legacy restores official transports',()=>{let s=changeMailSetting(graph(),'mailAuthMode','OAUTH2_CLIENT_CREDENTIALS');assert.equal(s.smtpHost,'smtp.office365.com');assert.equal(s.imapHost,'outlook.office365.com');assert.equal(s.imapPort,'993');});
+test('Outlook personal Graph defaults to consumers; Gmail never offers Graph',()=>{const s=changeMailSetting(mailDefaults(),'mailProvider','OUTLOOK_COM');assert.ok(isGraphMail(s));assert.equal(s.tenantId,'consumers');const g=changeMailSetting(mailDefaults(),'mailProvider','GMAIL');assert.ok(!mailFields(g).find(x=>x.key==='mailAuthMode').options.some(x=>x.value==='GRAPH_OAUTH2'));});

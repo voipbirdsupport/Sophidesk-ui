@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {customerForm,customerPayload,customerSearchFields} from '../src/utils/customerProfile.js';
+test('new call pre-fills primary phone, optional contacts stay blank',()=>{const p=customerForm({channel:'CALL',phone:'+971501234567'});assert.equal(p.phone1,'+971501234567');assert.equal(p.phone2,'');assert.equal(p.whatsapp1,'');assert.equal(p.whatsapp2,'');assert.equal(p.version,0);});
+test('new email pre-fills sender email without requiring phone',()=>{const p=customerForm({channel:'EMAIL',email:'sender@example.com'});assert.equal(p.email,'sender@example.com');assert.equal(p.phone1,'');assert.equal(customerPayload(p).phone1,null);});
+test('new whatsapp pre-fills primary and whatsapp number',()=>{const p=customerForm({channel:'WHATSAPP',phone:'+971501234567'});assert.equal(p.whatsapp1,p.phone1);});
+test('saved profile takes precedence over historical ticket addresses',()=>{const p=customerForm({phone:'+971501234567',customerProfile:{name:'Test',phone1:'+971501234568',phone2:null,whatsapp1:null,whatsapp2:null,email:'new@example.com',version:4}});assert.equal(p.phone1,'+971501234568');assert.equal(p.phone2,'');assert.equal(p.version,4);});
+test('explicitly cleared profile address does not resurrect snapshot',()=>{assert.equal(customerForm({phone:'+971501234567',customerProfile:{phone1:null,email:'sender@example.com',version:3}}).phone1,'');});
+test('payload preserves version and trims values',()=>{assert.deepEqual(customerPayload({name:' Test ',email:' a@example.com ',phone1:'  ',version:3}),{profileId:null,name:'Test',email:'a@example.com',phone1:null,phone2:null,whatsapp1:null,whatsapp2:null,version:3});});
+test('requires at least one contact identity',()=>{assert.throws(()=>customerPayload({name:'Test',version:0}),/at least one/);});
+test('search includes every saved alias',()=>{const p={phone1:'one',phone2:'two',whatsapp1:'three',whatsapp2:'four',email:'email',name:'name'};for(const value of Object.values(p))assert.ok(customerSearchFields({customerProfile:p}).includes(value));});

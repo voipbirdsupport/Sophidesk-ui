@@ -1,0 +1,42 @@
+# Example HTTPS virtual host. Set your real DNS name and certificate paths.
+# Install built dist/ under /var/www/sophidesk; backend remains on loopback:8085.
+server {
+    listen 443 ssl;
+    server_name crm.example.com;
+    ssl_certificate /etc/ssl/omnicrm/fullchain.pem;
+    ssl_certificate_key /etc/ssl/omnicrm/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    root /var/www/sophidesk;
+    index index.html;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 12m;
+
+    location /api/ {
+        # No trailing URI here: preserves /api/v1/ prefix.
+        proxy_pass http://127.0.0.1:8085;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+        proxy_connect_timeout 5s;
+        # Webhook payloads and query parameters can contain private information.
+        access_log off;
+    }
+    location /assets/ { try_files $uri =404; }
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+    # Prevent stale HTML after a deployment. Keep inherited security headers.
+    location = /index.html { expires -1; }
+}
+server {
+    listen 80;
+    server_name crm.example.com;
+    return 301 https://crm.example.com$request_uri;
+}

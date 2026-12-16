@@ -1,0 +1,3 @@
+import {useState} from 'react';
+import {Check,SearchInput} from './UI';
+export default function OptionPicker({options=[],selected=[],onChange,empty='No options available'}){const [q,setQ]=useState('');const visible=options.filter(o=>o.label.toLowerCase().includes(q.toLowerCase()));return <div className="rounded-lg border border-slate-200 p-2"><SearchInput value={q} onChange={setQ} placeholder="Find option"/><div className="mt-2 max-h-44 space-y-2 overflow-y-auto p-1">{visible.length?visible.map(o=><Check key={o.value} checked={selected.includes(o.value)} disabled={o.disabled} onChange={v=>onChange(v?[...selected,o.value]:selected.filter(x=>x!==o.value))}>{o.label}</Check>):<p className="p-2 text-xs text-slate-400">{empty}</p>}</div></div>;}

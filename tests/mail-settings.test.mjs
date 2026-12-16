@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mailDefaults,changeMailSetting,mailFields,mailSecretKeys,mailIdentityChanged,mailMode} from '../src/utils/mailFields.js';
+import {settingsPayload} from '../src/utils/providerFields.js';
+const preset=p=>{const s=changeMailSetting(mailDefaults(),'mailProvider',p);return p==='MICROSOFT_365'?changeMailSetting(s,'mailAuthMode','OAUTH2_CLIENT_CREDENTIALS'):p==='OUTLOOK_COM'?changeMailSetting(s,'mailAuthMode','OAUTH2_REFRESH_TOKEN'):s;};
+const oauth='OAUTH2_REFRESH_TOKEN';
+for(const [p,smtp,imap,mode] of [['GMAIL','smtp.gmail.com','imap.gmail.com','APP_PASSWORD'],['MICROSOFT_365','smtp.office365.com','outlook.office365.com','OAUTH2_CLIENT_CREDENTIALS'],['OUTLOOK_COM','smtp-mail.outlook.com','outlook.office365.com',oauth]])test(`${p} provider preset`,()=>{const s=preset(p);assert.equal(s.smtpHost,smtp);assert.equal(s.imapHost,imap);assert.equal(s.mailAuthMode,mode);assert.equal(s.smtpPort,'587');assert.equal(s.imapPort,'993');});
+test('Outlook offers Graph and legacy delegated OAuth only',()=>{assert.deepEqual(mailFields(preset('OUTLOOK_COM')).find(f=>f.key==='mailAuthMode').options.map(x=>x.value),['GRAPH_OAUTH2',oauth]);});
+test('Azure app-only credentials do not request mailbox password',()=>{assert.deepEqual(mailSecretKeys(preset('MICROSOFT_365')),['clientSecret']);});
+test('delegated Gmail shows OAuth client and refresh token but no tenant',()=>{const s=changeMailSetting(preset('GMAIL'),'mailAuthMode',oauth);assert.deepEqual(mailSecretKeys(s),['clientSecret','refreshToken']);assert.ok(mailFields(s).some(f=>f.key==='clientId'));assert.ok(!mailFields(s).some(f=>f.key==='tenantId'));});
+test('email settings payload excludes all secrets and irrelevant auth fields',()=>{const s={...preset('GMAIL'),clientId:'unused',tenantId:'unused',clientSecret:'private',refreshToken:'private',password:'private'};const p=settingsPayload('EMAIL_SMTP_IMAP',s);for(const k of ['clientId','tenantId','clientSecret','refreshToken','password'])assert.ok(!(k in p));});
+test('OAuth mailbox changes update username',()=>{const s=changeMailSetting(preset('MICROSOFT_365'),'mailbox','support@example.com');assert.equal(s.username,s.mailbox);});
+test('changing transport security changes ports',()=>{let s=changeMailSetting(mailDefaults(),'smtpTlsMode','TLS');s=changeMailSetting(s,'imapTlsMode','STARTTLS');assert.equal(s.smtpPort,'465');assert.equal(s.imapPort,'143');});
+test('changing provider erases prior identity and switches credentials',()=>{let s={...preset('MICROSOFT_365'),clientId:'app',tenantId:'tenant'};s=changeMailSetting(s,'mailProvider','CUSTOM');assert.equal(mailMode(s),'PASSWORD');assert.ok(!('clientId' in s));assert.ok(!('tenantId' in s));assert.equal(s.smtpHost,'');});
+test('credential identity changes are detected, folder edits do not reset',()=>{let s={...preset('GMAIL'),mailbox:'a@example.com',username:'a@example.com'};assert.ok(!mailIdentityChanged(s,{...s,folder:'Other'}));assert.ok(mailIdentityChanged(s,{...s,username:'b@example.com'}));assert.ok(mailIdentityChanged(s,changeMailSetting(s,'mailAuthMode',oauth)));});

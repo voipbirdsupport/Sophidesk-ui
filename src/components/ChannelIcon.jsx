@@ -1,0 +1,3 @@
+import {Phone,MessageCircle,Mail,MessagesSquare} from 'lucide-react';
+const channels={CALL:[Phone,'bg-blue-50 text-blue-700','Call'],WHATSAPP:[MessageCircle,'bg-emerald-50 text-emerald-700','WhatsApp'],EMAIL:[Mail,'bg-amber-50 text-amber-700','Email'],SOCIALMEDIA:[MessagesSquare,'bg-violet-50 text-violet-700','Social media']};
+export default function ChannelIcon({channel,withLabel=false}){const [Icon,style,name]=channels[channel]||channels.SOCIALMEDIA;return <span className="inline-flex shrink-0 items-center gap-2" title={name}><span className={`inline-flex rounded-lg p-2 ${style}`}><Icon size={16}/></span>{withLabel&&<span className="text-xs font-medium text-slate-700">{name}</span>}</span>;}

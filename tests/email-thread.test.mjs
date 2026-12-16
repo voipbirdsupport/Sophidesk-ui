@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const view=read('../src/components/GraphThreadHistory.jsx');
+const history=read('../src/components/CommunicationHistory.jsx');
+const api=read('../src/services/inboxService.jsx');
+test('thread history is addressed by ticket id',()=>assert.ok(api.includes('`/tickets/${id}/email-thread`')));
+test('thread history requires both read grants',()=>assert.ok(view.includes("can('TICKETS:READ','INBOX:READ')")));
+test('messages expand separately and render as React text',()=>{assert.ok(view.includes('aria-expanded={open}'));assert.ok(view.includes('{m.body||'));assert.ok(!view.includes('dangerouslySetInnerHTML'));});
+test('history retains original activity and collapses long emails',()=>{assert.ok(history.includes('<GraphThreadHistory'));assert.ok(history.includes('View recorded email activity'));assert.ok(history.includes('tickets.events'));});
+test('mail cards identify sender and mapped actor separately',()=>{assert.ok(view.includes('m.fromAddress||m.sender'));assert.ok(view.includes('m.actorName'));assert.ok(view.includes('m.ccAddresses'));});

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {gstToday,durationLabel,followupRate,ownCallFollowup} from '../src/utils/performance.js';
+const saqeeb={id:'user-saqeeb',extension:'720'},waruna={id:'user-waruna',extension:'100'};
+const call={recipientUserId:saqeeb.id,agentExtension:'720'};
+test('extension-specific follow-up never opens in another agent session',()=>{assert.equal(ownCallFollowup(saqeeb,call),true);assert.equal(ownCallFollowup(waruna,call),false);});
+test('matching extension alone is not sufficient',()=>assert.equal(ownCallFollowup({...waruna,extension:'720'},call),false));
+test('a changed or missing extension invalidates an old notification',()=>{assert.equal(ownCallFollowup({...saqeeb,extension:'721'},call),false);assert.equal(ownCallFollowup({...saqeeb,extension:null},call),false);assert.equal(ownCallFollowup(null,call),false);});
+test('GST date rolls over at 20:00 UTC',()=>{assert.equal(gstToday(new Date('2026-12-14T19:59:59Z')),'2026-12-14');assert.equal(gstToday(new Date('2026-12-14T20:00:00Z')),'2026-12-15');});
+test('response duration distinguishes missing data from zero',()=>{assert.equal(durationLabel(null),'—');assert.equal(durationLabel(0),'0s');assert.equal(durationLabel(121),'2m 1s');assert.equal(durationLabel(3690),'1h 1m');});
+test('follow-up rate has a known denominator',()=>{assert.equal(followupRate({trackableInbound:0,followedUp:0}),'—');assert.equal(followupRate({trackableInbound:4,followedUp:3}),'75%');assert.equal(followupRate({trackableInbound:5,followedUp:0}),'0%');});

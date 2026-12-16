@@ -1,0 +1,25 @@
+import {Component} from 'react';
+import {Route,Routes,Navigate,Link} from 'react-router-dom';
+import {useAuth} from './auth/AuthProvider';
+import ProtectedRoute from './auth/ProtectedRoute';
+import Layout from './layout/Layout';
+import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
+import Inbox from './pages/Inbox';
+import Tickets from './pages/Tickets';
+import TicketDetail from './pages/TicketDetail';
+import Reminders from './pages/Reminders';
+import SalesPipeline from './pages/SalesPipeline';
+import Users from './pages/Users';
+import Roles from './pages/Roles';
+import CatalogPage from './pages/CatalogPage';
+import Integrations from './pages/Integrations';
+import AuditLogs from './pages/AuditLogs';
+import Profile from './pages/Profile';
+import ContactLookup from './pages/ContactLookup';
+import Reports from './pages/Reports';
+import {EmptyState} from './reusable/UI';
+class ErrorBoundary extends Component{constructor(p){super(p);this.state={failed:false};}static getDerivedStateFromError(){return {failed:true};}render(){return this.state.failed?<div className="p-8"><EmptyState title="Something went wrong" detail="Reload the page to recover your workspace."><button className="rounded-lg bg-brand-700 px-4 py-2 text-white" onClick={()=>window.location.reload()}>Reload page</button></EmptyState></div>:this.props.children;}}
+const guard=(element,permissions=[],admin=false)=><ProtectedRoute permissions={permissions} admin={admin}>{element}</ProtectedRoute>;
+function NotFound(){return <EmptyState title="Page not found" detail="The requested page does not exist."><Link className="rounded-lg bg-brand-700 px-4 py-2 text-sm text-white" to="/">Back to dashboard</Link></EmptyState>;}
+export default function App(){const {sessionId,user}=useAuth();const accessKey=JSON.stringify([sessionId||'guest',user?.id||'',user?.extension||'',...(user?.authorities||[]).slice().sort(),'departments',...(user?.departmentIds||[]).slice().sort()]);return <ErrorBoundary key={accessKey}><Routes><Route path="/login" element={<Login/>}/><Route element={<ProtectedRoute/>}><Route element={<Layout key={sessionId}/>}><Route index element={<Dashboard/>}/><Route path="inbox" element={guard(<Inbox/>,['INBOX:READ','TICKETS:READ'])}/><Route path="contacts" element={guard(<ContactLookup/>,['INBOX:READ','TICKETS:READ'])}/><Route path="tickets" element={guard(<Tickets/>,['TICKETS:READ'])}/><Route path="tickets/:id" element={guard(<TicketDetail/>,['TICKETS:READ'])}/><Route path="reminders" element={guard(<Reminders/>,['TICKETS:READ','TASKS:READ'])}/><Route path="reports" element={guard(<Reports/>,['TICKETS:READ'])}/><Route path="sales-pipeline" element={guard(<SalesPipeline/>,['SALES_PIPELINE:READ'])}/><Route path="users" element={guard(<Users/>,['USERS:READ'])}/><Route path="roles" element={guard(<Roles/>,['ROLES:READ'])}/><Route path="modules" element={guard(<CatalogPage key="modules" kind="modules"/>,['MODULES:READ'])}/><Route path="departments" element={guard(<CatalogPage key="departments" kind="departments"/>,['DEPARTMENTS:READ'])}/><Route path="integrations" element={guard(<Integrations/>,[],true)}/><Route path="audit" element={guard(<AuditLogs/>,[],true)}/><Route path="profile" element={<Profile/>}/><Route path="*" element={<NotFound/>}/></Route></Route></Routes></ErrorBoundary>;}
