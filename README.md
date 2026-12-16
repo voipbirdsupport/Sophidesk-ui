@@ -46,7 +46,7 @@ Use Backend V1.5. The Super Admin's email form now offers Gmail/Google Workspace
 
 # Sophidesk Frontend V1.3
 
-Requires Sophidesk Backend V1.5 with Flyway V11. React JSX / Vite / Tailwind, fixed header/sidebar, Ali & Sons logo, Powered by VOIPBIRD. Preserves V1.2.1 patched Vite 6.4.6 and localhost-only dev/preview. Do not copy old node_modules, and do not expose the Vite development server to the LAN. Review SECURITY-UPDATE.md before using a previously exposed host.
+Requires Sophidesk Backend V1.5 with Flyway V11. React JSX / Vite / Tailwind, fixed header/sidebar, VOIPBIRD branding. Preserves V1.2.1 patched Vite 6.4.6 and localhost-only dev/preview. Do not copy old node_modules, and do not expose the Vite development server to the LAN. Review SECURITY-UPDATE.md before using a previously exposed host.
 
 - Personal after-call follow-up notification polls every 5 seconds; exact authenticated agent only. Auto-opens ticket on a focused dashboard/contact page when no dialog or text entry is active. Other pages show Open ticket instead of discarding user edits. Ticket details refresh every 10 seconds and ticket list every 15 seconds. No WebSocket. Portal must be running in the browser.
 - All assigned ticket/inbox/sales data is filtered by backend owner/participant rules; unassigned work remains a department queue. Super Admin can see all. Actual handling agent and A&S owner extension are distinct. Configure the agent's 3CX extension and membership in Users.
@@ -62,7 +62,7 @@ Verification: see VERIFICATION.md. No live browser, full Vite build or backend i
 
 # Previous frontend reference (V1.3 changes above take precedence)
 
-# Ali & Sons | Sophidesk Frontend V1.3
+# VOIPBIRD | Sophidesk Frontend V1.3
 
 Powered by **VOIPBIRD**. React JSX / Vite / Tailwind CSS / Axios / React Router. A frontend source release for the Java 21 Spring Boot modular monolith through **Phase 6**. No demo users, hardcoded credentials, fake statistics, separate application CSS files, Python runtime or backend ZIP.
 
@@ -94,7 +94,7 @@ npm run preview
 
 ```text
 src/
-  assets/ali-sons.png          supplied logo
+  assets/                    frontend assets
   auth/                      AuthProvider, ProtectedRoute
   components/                communication history, channel icons, task editor, reply panel
   hooks/                     query/pagination, mutation, directory and assignment lookups
@@ -108,7 +108,7 @@ src/
 public/3cx-call-journaling.xml
 ```
 
-Tailwind 3 directives are imported from the installed `tailwindcss/tailwind.css` package and processed through PostCSS. There is no application-authored `.css` file. All layout styles use Tailwind JSX utility classes, with inline styles for dynamic values. The supplied logo is bundled locally; no external asset/CDN dependency. Fixed desktop header/sidebar, collapsible navigation, mobile overlay menu, responsive table-to-card layouts, dialogs, keyboard focus and consistent green/white enterprise styling.
+Tailwind 3 directives are imported from the installed `tailwindcss/tailwind.css` package and processed through PostCSS. There is no application-authored `.css` file. All layout styles use Tailwind JSX utility classes, with inline styles for dynamic values. VOIPBIRD branding uses an inline wordmark; no external asset/CDN dependency. Fixed desktop header/sidebar, collapsible navigation, mobile overlay menu, responsive table-to-card layouts, dialogs, keyboard focus and consistent navy/white enterprise styling.
 
 ## Pages and permissions
 
