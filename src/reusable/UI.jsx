@@ -14,7 +14,7 @@ const variants = {
   primary: "bg-brand-700 text-white hover:bg-brand-800 border-brand-700",
   secondary: "bg-white text-slate-700 hover:bg-slate-50 border-slate-200",
   danger: "bg-red-600 text-white hover:bg-red-700 border-red-600",
-  ghost: "bg-transparent border-transparent text-slate-600 hover:bg-slate-100",
+  ghost: "bg-brand-100 border-brand-200 text-white hover:bg-brand-100",
 };
 export const Button = ({
   variant = "primary",
