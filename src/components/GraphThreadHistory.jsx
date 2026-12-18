@@ -15,7 +15,7 @@ function MailCard({message:m,initialOpen}){
       <span className="mt-1 text-slate-400">{open?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700"><Mail size={17}/></span>
       <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center justify-between gap-1"><span className="break-all text-sm font-semibold text-ink">{m.fromAddress||m.sender||'Unknown sender'}</span><time className="text-[11px] text-slate-500">{dateTime(m.occurredAt)}</time></span>
-        <span className="mt-1 flex flex-wrap items-center gap-2"><span className={`rounded px-2 py-0.5 text-[10px] font-semibold ${m.direction==='OUTBOUND'?'bg-brand-50 text-brand-700':'bg-slate-100 text-slate-600'}`}>{direction[m.direction]||'Email'}</span>{m.actorName&&<span className="inline-flex items-center gap-1 text-xs font-medium text-brand-700"><UserRound size={12}/>{m.actorName}</span>}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-2"><span className={`rounded px-2 py-0.5 text-[10px] font-semibold ${m.direction==='OUTBOUND'?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-600'}`}>{direction[m.direction]||'Email'}</span>{m.actorName&&<span className="inline-flex items-center gap-1 text-xs font-medium text-brand-700"><UserRound size={12}/>{m.actorName}</span>}</span>
         <span className="mt-1 block truncate text-xs font-medium text-slate-600">{m.subject}</span>{!open&&<span className="mt-1 block truncate text-xs text-slate-500">{m.body}</span>}
       </span>
     </button>

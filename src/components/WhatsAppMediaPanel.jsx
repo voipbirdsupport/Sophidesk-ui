@@ -1,0 +1,30 @@
+import {useEffect,useState,useRef} from 'react';
+import {Download,Image as ImageIcon,Paperclip,Send,RefreshCw} from 'lucide-react';
+import api from '../services/apiClient';
+import {useAuth} from '../auth/AuthProvider';
+import {useQuery} from '../hooks/useQuery';
+import {useMutation} from '../hooks/useMutation';
+import {newId,dateTime,label} from '../utils/format';
+import {Button,Panel,SectionTitle,QueryState,StatusBadge,Field,Select,Textarea,ErrorState} from '../reusable/UI';
+
+const path=id=>'/inbox/tickets/'+id+'/whatsapp-media';
+function Attachment({ticketId,item}){
+  const [url,setUrl]=useState(''),[error,setError]=useState(null),[loading,setLoading]=useState(false),[showPreview,setShowPreview]=useState(false);
+  const preview=item.status==='AVAILABLE'&&['image/jpeg','image/png'].includes(item.mime);
+  useEffect(()=>{let dead=false,blobUrl;setUrl('');setError(null);if(preview&&showPreview)api.get(path(ticketId)+'/'+item.id,{responseType:'blob'}).then(({data})=>{blobUrl=URL.createObjectURL(data);if(dead)URL.revokeObjectURL(blobUrl);else setUrl(blobUrl);}).catch(e=>{if(!dead)setError(e);});return()=>{dead=true;if(blobUrl)URL.revokeObjectURL(blobUrl);};},[preview,showPreview,ticketId,item.id]);
+  async function download(){setLoading(true);setError(null);try{const {data}=await api.get(path(ticketId)+'/'+item.id,{responseType:'blob'});const link=document.createElement('a');const objectUrl=URL.createObjectURL(data);link.href=objectUrl;link.download=item.filename;link.click();setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);}catch(e){setError(e);}finally{setLoading(false);}}
+  return <article className="min-w-0 rounded-lg border border-slate-200 p-3 space-y-2"><div className="flex items-start justify-between gap-2"><div className="flex min-w-0 items-center gap-2">{item.kind==='image'?<ImageIcon className="shrink-0 text-brand-700" size={18}/>:<Paperclip className="shrink-0 text-brand-700" size={18}/>}<div className="min-w-0"><p className="text-sm font-semibold break-words">{item.filename}</p><p className="text-xs text-slate-500">{item.outboundId?'Outgoing':'Incoming'}</p></div></div><StatusBadge value={item.status}/></div>{preview&&!showPreview&&<Button variant="secondary" icon={ImageIcon} onClick={()=>setShowPreview(true)}>Preview image</Button>}{url&&<a href={url} target="_blank" rel="noopener noreferrer"><img alt={item.filename} src={url} loading="lazy" className="max-h-64 w-full object-contain rounded-md bg-slate-50"/></a>}{item.caption&&<p className="text-sm whitespace-pre-wrap break-words">{item.caption}</p>}{error&&<ErrorState error={error}/>}<Button variant="secondary" icon={Download} busy={loading} disabled={item.status!=='AVAILABLE'} onClick={download}>Download</Button></article>;
+}
+export default function WhatsAppMediaPanel({ticketId,allowSend=false,active=true,onAccepted}){
+ const {can}=useAuth();const read=can('INBOX:READ','TICKETS:READ'),send=allowSend&&active&&can('INBOX:CREATE','INBOX:READ','TICKETS:READ');
+ const q=useQuery(s=>api.get(path(ticketId),{signal:s}).then(r=>r.data),'wa-media:'+ticketId,read,12000);
+ const routes=useQuery(s=>api.get('/inbox/tickets/'+ticketId+'/reply-targets',{signal:s}).then(r=>r.data),'wa-media-routes:'+ticketId,send,30000);
+ const [target,setTarget]=useState(''),[file,setFile]=useState(null),[caption,setCaption]=useState('');const pending=useRef(null),input=useRef(null);const mutation=useMutation();
+ const choices=(routes.data||[]).filter(r=>r.provider==='WHATSAPP_CLOUD'&&r.replyWindowOpen);
+ const selected=choices.find(r=>r.inboundEventId===target)||choices[0];
+ function edit(){pending.current=null;mutation.clear();}
+ async function submit(e){e.preventDefault();if(!selected||!file||file.size>16*1024*1024)return;const requestId=pending.current||newId();pending.current=requestId;const data=new FormData();data.append('requestId',requestId);data.append('inboundEventId',selected.inboundEventId);data.append('caption',caption);data.append('file',file);await mutation.run(()=>api.post(path(ticketId),data,{timeout:90000}).then(r=>r.data),()=>{setFile(null);setCaption('');if(input.current)input.current.value='';pending.current=null;q.reload();onAccepted?.();},'Attachment queued');}
+ if(!read)return null;
+ if(!allowSend&&!q.loading&&!q.error&&!q.data?.length)return null;
+ return <Panel><SectionTitle title="WhatsApp images & attachments" description="Images and documents are stored securely with the ticket. Outbound delivery is tracked in Replies."><Button variant="secondary" icon={RefreshCw} onClick={q.reload}>Refresh</Button></SectionTitle><div className="p-4 space-y-4">{send&&choices.length>0&&<form onSubmit={submit} className="space-y-3 border-b border-slate-100 pb-4">{mutation.error&&<ErrorState error={mutation.error}/>}<Field label="Send from WhatsApp account"><Select value={selected?.inboundEventId||''} disabled={mutation.busy} onChange={e=>{edit();setTarget(e.target.value);}} options={choices.map(x=>({value:x.inboundEventId,label:x.sender+' · '+dateTime(x.receivedAt)}))}/></Field><Field label="Image or attachment" hint="JPG/PNG up to 5 MB; PDF, Office and TXT documents up to 16 MB."><input ref={input} type="file" required disabled={mutation.busy} accept=".jpg,.jpeg,.png,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={e=>{edit();setFile(e.target.files?.[0]||null);}} className="w-full rounded-lg border border-slate-200 p-2 text-sm"/></Field>{file&&file.size>16*1024*1024&&<p className="text-xs text-red-600">File exceeds the 16 MB limit.</p>}<Field label="Caption (optional)"><Textarea rows={2} maxLength={1024} disabled={mutation.busy} value={caption} onChange={e=>{edit();setCaption(e.target.value);}}/></Field><Button type="submit" icon={Send} busy={mutation.busy} disabled={!file||file.size>16*1024*1024}>Send attachment</Button></form>}<QueryState query={q}>{q.data?.length?<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{q.data.map(item=><Attachment key={item.id} ticketId={ticketId} item={item}/>)}</div>:<p className="text-sm text-slate-500">No WhatsApp attachments recorded for this ticket.</p>}</QueryState></div></Panel>;
+}
