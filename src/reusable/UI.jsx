@@ -171,7 +171,7 @@ const tones = {
   HIGH: "bg-orange-50 text-orange-700 ring-orange-200/80",
   NORMAL: "bg-blue-50 text-blue-700 ring-blue-200/80",
   LOW: "bg-slate-100 text-slate-600 ring-slate-200",
-  ACTIVE: "bg-active-50 text-brand-700 ring-brand-200/80",
+  ACTIVE: "bg-active text-active ring-active/80",
   INACTIVE: "bg-slate-100 text-slate-600 ring-slate-200",
   CUSTOMER: "bg-brand-50 text-brand-700 ring-brand-200/80",
   OPPORTUNITY: "bg-violet-50 text-violet-700 ring-violet-200/80",
