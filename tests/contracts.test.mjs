@@ -22,7 +22,7 @@ test('logout tombstone hides in-flight session before purge',()=>{reset();saveSe
 test('stale logout cannot clear another session',()=>{reset();saveSession(pair(),'a');clearSession('a');saveSession(pair(2),'b');assert.equal(clearSession('a'),false);assert.equal(getSession().id,'b');assert.equal(purgeSession('a'),false);});
 test('corrupt storage is treated as no session',()=>{reset();localStorage.setItem(SESSION_KEY,'bad json');assert.equal(getSession(),null);});
 
-test('A&S email classification and owner extension settings are allowed without credentials leaking',()=>{
+test('External customer API email classification and owner extension settings are allowed without credentials leaking',()=>{
  const payload=settingsPayload('ALI_SONS',{ownerExtensionPointer:'/OWNERGENEXTN',emailResultMode:'CLASSIFICATION',emailTypePointer:'/type',emailOwnerExtensionPointer:'/ownerExtension',emailAccessToken:'private'});
  assert.deepEqual(payload,{ownerExtensionPointer:'/OWNERGENEXTN',emailResultMode:'CLASSIFICATION',emailTypePointer:'/type',emailOwnerExtensionPointer:'/ownerExtension'});
  assert.equal(providerDefaults('ALI_SONS').emailResultMode,'PHONE');

@@ -72,13 +72,13 @@ Existing provider enum `EMAIL_SMTP_IMAP` is preserved. Public settings now inclu
 
 The endpoint returns separate sanitized outcomes, not raw authentication exceptions, credential values or tokens. The existing integration API reports only configured credential key names. Refresh-token rotation can change the integration version; reload after testing or if an edit returns HTTP 409.
 
-Email transport changes do not change business logic: IMAP stages incoming mail in the durable queue, A&S receives the sender email to identify the customer, Sophidesk reuses an active ticket when applicable and creates a task. Outbound text replies use the same mailbox and create activity after provider acceptance. Attachments, forwarding and full RFC threading are not included.
+Email transport changes do not change business logic: IMAP stages incoming mail in the durable queue, External customer API receives the sender email to identify the customer, Sophidesk reuses an active ticket when applicable and creates a task. Outbound text replies use the same mailbox and create activity after provider acceptance. Attachments, forwarding and full RFC threading are not included.
 
 ## Acceptance tests (still required on your environment)
 
 - Run `mvn clean verify` and start the backend against a test copy of PostgreSQL. Confirm all nine migrations still validate.
 - Create a disabled mailbox for each intended provider/mode. Confirm Test connection succeeds separately for IMAP and SMTP, and invalid credentials fail safely.
-- Verify an authorized mailbox receives a new test email after initial cursor setup, the A&S email lookup runs, and the expected ticket/task is created or reused.
+- Verify an authorized mailbox receives a new test email after initial cursor setup, the External customer API email lookup runs, and the expected ticket/task is created or reused.
 - Verify a text reply is actually received by the intended test recipient, and duplicate send protection remains effective.
 - Verify OAuth renewal, encrypted refresh-token replacement, restart, concurrent SMTP/IMAP access, credential changes, disabled-account behavior and admin-only connection testing.
 - Verify unauthorized users cannot access integration management or credentials.

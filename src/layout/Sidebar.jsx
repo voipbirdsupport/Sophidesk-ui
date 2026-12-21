@@ -8,8 +8,8 @@ export default function Sidebar({collapsed,mobileOpen,close}) {
   return <>
     <button aria-label="Close navigation" tabIndex={mobileOpen?0:-1} onClick={close} className={`fixed inset-0 z-40 bg-slate-950/45 transition-opacity lg:hidden ${mobileOpen?'opacity-100':'pointer-events-none opacity-0'}`}/>
     <aside className={`fixed inset-y-0 left-0 z-50 flex w-[208px] flex-col bg-brand-900 text-white transition-[width,transform] duration-200 ${mobileOpen?'translate-x-0 visible':'-translate-x-full invisible lg:visible'} lg:w-[var(--sidebar-width)] lg:translate-x-0`} aria-label="Main navigation">
-      <div className={`flex h-[var(--header-height)] shrink-0 items-center gap-2.5 border-b border-white/10 px-3 ${collapsed?'lg:justify-center lg:px-1.5':''}`}>
-        <div className={`truncate text-[15px] font-bold tracking-tight ${collapsed?'lg:hidden':''}`}>Sophidesk</div>
+      <div className={`relative flex h-[var(--header-height)] shrink-0 items-center gap-2.5 border-b border-white/10 px-3 ${collapsed?'lg:justify-center lg:px-1.5':''}`}>
+        <div className={`absolute left-1/2 -translate-x-1/2 truncate text-[15px] font-extrabold tracking-tight ${collapsed?'lg:hidden':''}`}>Sophidesk</div>
         <button type="button" onClick={close} className="ml-auto rounded-md p-1 text-emerald-100/80 lg:hidden" aria-label="Close menu"><X size={19}/></button>
       </div>
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-4">

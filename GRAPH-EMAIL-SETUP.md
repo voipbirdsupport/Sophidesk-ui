@@ -35,7 +35,7 @@ Register that exact URL in Entra and ensure Nginx forwards `/api/` to Spring Boo
 3. Select **New messages only** when moving from IMAP to Graph, to avoid importing old mail again. Save the account disabled. No SMTP/IMAP host or password is needed.
 4. Open Setup. It shows the exact registered redirect URI. Click **Connect with Microsoft** and sign in as the configured mailbox account (not a different administrator account). Grant any required consent, complete MFA, and wait for the callback page to say Microsoft connected. Close that tab. The original setup dialog polls status while visible; Refresh status also works.
 5. Click Test connection. `GRAPH_MAILBOX_READ_OK` means Graph access and the mailbox read test succeeded. It does not send a message and does not guarantee delivery. Click Enable mailbox, or enable it from Edit after testing.
-6. Send a fresh test email to the mailbox. Graph polls the Inbox, stages the message and calls the configured Ali & Sons email lookup. If A&S is unavailable, email stays in the existing durable identity queue; the mailbox connection alone does not create a classified ticket. Once the lookup completes, the existing ticket/task workflow applies. Reply from that ticket in the inbox to test sending; a 202 result means provider acceptance, not delivery.
+6. Send a fresh test email to the mailbox. Graph polls the Inbox, stages the message and calls the configured External customer API email lookup. If External customer API is unavailable, email stays in the existing durable identity queue; the mailbox connection alone does not create a classified ticket. Once the lookup completes, the existing ticket/task workflow applies. Reply from that ticket in the inbox to test sending; a 202 result means provider acceptance, not delivery.
 
 ## Security and operation
 
@@ -55,7 +55,7 @@ Register that exact URL in Entra and ensure Nginx forwards `/api/` to Spring Boo
 | GRAPH_NOT_AUTHORIZED_OR_CONFIGURATION_INVALID | Save secret, finish Microsoft connection, then test |
 | PROVIDER_HTTP_401 / 403 | Microsoft consent, account policy and Graph delegated permissions; reconnect if revoked |
 | GRAPH_MAILBOX_MISMATCH | Use the mailbox account itself, not a different identity |
-| GRAPH_MAILBOX_READ_OK but no ticket | Check enabled state, fresh incoming email, Graph worker logs and A&S email lookup |
+| GRAPH_MAILBOX_READ_OK but no ticket | Check enabled state, fresh incoming email, Graph worker logs and External customer API email lookup |
 
 Official documentation:
 - https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow
