@@ -233,3 +233,24 @@
   border: 2px solid #111b2c;
   border-radius: 999px;
 }
+
+/* Short windows use a single expanded section. Keep overflow usable at high zoom. */
+@media (max-height: 980px) {
+  .workspace-sidebar nav {
+    padding-block: 10px;
+    scrollbar-width: none;
+  }
+  .workspace-sidebar nav::-webkit-scrollbar { display: none }
+  .workspace-sidebar nav > div { margin-bottom: 6px }
+  .workspace-sidebar .sidebar-group { margin-top: 0 }
+  .workspace-sidebar nav a, .workspace-sidebar nav button {
+    min-height: clamp(30px, calc((100dvh - 198px) / 15), 36px);
+    padding-block: 4px;
+  }
+  .workspace-sidebar > div:last-child { padding-block: 6px }
+}
+@media (max-height: 650px) {
+  .workspace-sidebar > div:first-child { height: 48px; padding-block: 4px }
+  .workspace-sidebar > div:last-child { display: none }
+  .workspace-sidebar nav { padding-block: 2px }
+}

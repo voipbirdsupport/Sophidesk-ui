@@ -1,15 +1,27 @@
 import {useEffect,useState} from 'react';
 import {NavLink,useLocation} from 'react-router-dom';
-import {X,ChevronDown,BriefcaseBusiness} from 'lucide-react';
+import {X,ChevronDown,BriefcaseBusiness,Settings} from 'lucide-react';
 import {useAuth} from '../auth/AuthProvider';
 import {routeAllowed} from '../utils/permissions';
 import {navGroups} from '../utils/navigation';
 
 export default function Sidebar({collapsed,mobileOpen,close}) {
   const {user}=useAuth();
+  const {pathname}=useLocation();
+  const current=navGroups.find(g=>g.items.some(item=>item.path===pathname||pathname.startsWith(item.path+'/')))?.name;
+  const [expanded,setExpanded]=useState(current);
+  const [short,setShort]=useState(()=>window.matchMedia?.('(max-height: 980px)').matches??false);
+  useEffect(()=>{
+    const media=window.matchMedia?.('(max-height: 980px)');
+    if(!media)return;
+    const resize=()=>setShort(media.matches);
+    media.addEventListener('change',resize);
+    return ()=>media.removeEventListener('change',resize);
+  },[]);
+  useEffect(()=>{setExpanded(current)},[current,pathname,short,mobileOpen]);
   return <>
     <button aria-label="Close navigation" tabIndex={mobileOpen?0:-1} onClick={close} className={`fixed inset-0 z-40 bg-slate-950/45 transition-opacity lg:hidden ${mobileOpen?'opacity-100':'pointer-events-none opacity-0'}`}/>
-    <aside className={`fixed inset-y-0 left-0 z-50 flex w-[208px] flex-col bg-brand-900 text-white transition-[width,transform] duration-200 ${mobileOpen?'translate-x-0 visible':'-translate-x-full invisible lg:visible'} lg:w-[var(--sidebar-width)] lg:translate-x-0`} aria-label="Main navigation">
+    <aside className={`workspace-sidebar fixed inset-y-0 left-0 z-50 flex w-[208px] flex-col bg-brand-900 text-white transition-[width,transform] duration-200 ${mobileOpen?'translate-x-0 visible':'-translate-x-full invisible lg:visible'} lg:w-[var(--sidebar-width)] lg:translate-x-0`} aria-label="Main navigation">
       <div className="relative h-[var(--header-height)] shrink-0 border-b border-white/10 p-2">
         <div className="flex h-full items-center justify-center rounded-lg border border-white/10 bg-white/[0.06]">
           <span className={`text-[22px] font-bold leading-none tracking-tight text-white ${collapsed?'lg:hidden':''}`}>Sophidesk</span>
@@ -17,12 +29,16 @@ export default function Sidebar({collapsed,mobileOpen,close}) {
         </div>
         <button type="button" onClick={close} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white lg:hidden" aria-label="Close menu"><X size={19}/></button>
       </div>
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-4">
+      <nav className="min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-2 py-4">
         {navGroups.map(group=>{
           const items=group.items.filter(item=>routeAllowed(user,item));
           if(!items.length) return null;
           const props={items,collapsed,close};
-          if(group.name==='Sales') return <SalesMenu key={group.name} {...props}/>;
+          if(group.name==='Sales'||(short&&group.name==='Administration')){
+            const open=expanded===group.name;
+            return <MenuGroup key={group.name} {...props} name={group.name} active={current===group.name}
+              open={open} toggle={()=>setExpanded(open?null:group.name)}/>;
+          }
           return <div key={group.name} className="mb-5">
             <p className={`mb-1.5 px-2 text-[9px] font-bold uppercase tracking-[.12em] text-emerald-100/50 ${collapsed?'lg:hidden':''}`}>{group.name}</p>
             <MenuLinks {...props}/>
@@ -46,20 +62,18 @@ function MenuLinks({items,collapsed,close,hidden=false}) {
   </div>;
 }
 
-function SalesMenu({items,collapsed,close}) {
-  const {pathname}=useLocation();
-  const active=items.some(item=>item.path===pathname);
-  const [open,setOpen]=useState(active);
-  useEffect(()=>{if(active) setOpen(true);},[active,pathname]);
-  return <div className="-mt-4 mb-5">
-    <button type="button" aria-label="Sales" title="Sales" aria-controls="sales-menu" aria-expanded={open}
-      onClick={()=>setOpen(value=>!value)}
+function MenuGroup({name,items,collapsed,close,active,open,toggle}) {
+  const Icon=name==='Sales'?BriefcaseBusiness:Settings;
+  const id=name.toLowerCase()+'-menu';
+  return <div className="sidebar-group -mt-4 mb-5">
+    <button type="button" aria-label={name} title={name} aria-controls={id} aria-expanded={open}
+      onClick={toggle}
       className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-xs font-semibold hover:bg-white/10 focus-visible:outline-white ${active?'text-white bg-white/10':'text-emerald-50/85'} ${collapsed?'lg:justify-center lg:px-0 lg:gap-0':''}`}>
-      <BriefcaseBusiness size={17} strokeWidth={1.8}/>
-      <span className={`flex-1 text-left ${collapsed?'lg:hidden':''}`}>Sales</span>
+      <Icon size={17} strokeWidth={1.8}/>
+      <span className={`flex-1 text-left ${collapsed?'lg:hidden':''}`}>{name}</span>
       <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${open?'rotate-180':''}`}/>
     </button>
-    <div id="sales-menu" aria-hidden={!open}
+    <div id={id} aria-hidden={!open}
       className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open?'grid-rows-[1fr] opacity-100':'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
       <div className="min-h-0 overflow-hidden">
         <div className={`ml-[18px] mt-1 border-l border-white/15 pl-2 ${collapsed?'lg:ml-0 lg:border-0 lg:pl-0':''}`}>
