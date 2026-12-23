@@ -9,7 +9,7 @@ import {Button,Check,Field,Input,Panel,PageHeader,QueryState,Select,Textarea,Err
 import {ConfirmModal} from '../reusable/Modal';
 
 const models={OPENAI:['gpt-4.1-mini','gpt-4.1','gpt-4o-mini'],XAI:['grok-4-1-fast-non-reasoning','grok-4'],GEMINI:['gemini-2.5-flash','gemini-2.5-pro']};
-const labels={OPENAI:'OpenAI · GPT',XAI:'xAI · Grok',GEMINI:'Google · Gemini'};
+import {aiLabels as labels,aiPath} from '../utils/aiProviders';
 const blank={provider:'OPENAI',model:models.OPENAI[0],instructions:'',enabled:false,catalog:false,revision:null};
 
 export function Handoffs(){
@@ -36,7 +36,9 @@ export default function Prompts(){
   </div>;
 }
 function Settings({id,saved,reload}){
+  const providers=useQuery(signal=>get(aiPath,{},signal),'prompt-providers');
   const [f,update]=useState({...blank,...saved});
+  const active=providers.data?.find(p=>p.provider===f.provider)?.enabled;
   const [confirm,ask]=useState(false);
   const [question,type]=useState('');
   const [reply,show]=useState('');
@@ -52,12 +54,12 @@ function Settings({id,saved,reload}){
           <Field label="Model or version"><Input list="versions" required pattern="[A-Za-z0-9._\-]+" maxLength={100} value={f.model} onChange={e=>set('model',e.target.value)}/></Field>
           <datalist id="versions">{models[f.provider].map(m=><option key={m} value={m}/>)}</datalist>
         </div>
-        <p className="text-sm text-slate-500">Use a model available to your account. Set <code className="break-all">SOPHIDESK_{f.provider}_API_KEY</code> on the server.</p>
+        <p className="text-sm text-slate-500">{providers.loading?'Checking connection…':active?'Provider enabled. Use a model available to your account.':'Provider unavailable. Connect and enable your key first.'} <Link to="/integrations" className="font-semibold text-brand-700">Manage integrations</Link></p>
         <Field label="Public company details and reply instructions"><Textarea required maxLength={6000} rows={9} value={f.instructions}
           placeholder="Describe your business, opening hours and how to answer customers. Never include passwords or private information."
           onChange={e=>set('instructions',e.target.value)}/></Field>
         <Check checked={f.catalog} onChange={v=>set('catalog',v)}>Share inventory product names, rates and currencies with this provider and customers</Check>
-        <Check checked={f.enabled} onChange={v=>set('enabled',v)}>Enable automatic replies on this WhatsApp number</Check>
+        <Check disabled={!active&&!f.enabled} checked={f.enabled} onChange={v=>set('enabled',v)}>Enable automatic replies on this WhatsApp number</Check>
         <p className="text-xs text-slate-500">When enabled, new text chats use this prompt before registration. Recent messages go to the selected provider. An open ticket keeps the conversation with your team.</p>
         {op.error&&<ErrorState error={op.error}/>}
         <div className="flex justify-between gap-2"><Button type="submit" icon={Save} busy={op.busy}>Save prompt</Button>
@@ -68,7 +70,7 @@ function Settings({id,saved,reload}){
       <h2 className="flex gap-2 font-semibold"><Bot/>Test saved prompt</h2>
       <p className="text-sm text-slate-500">Calls the provider using your saved settings. No WhatsApp message is sent.</p>
       <Textarea value={question} maxLength={1000} rows={4} placeholder="What products do you offer?" onChange={e=>type(e.target.value)}/>
-      <Button disabled={!saved.revision||!question.trim()} busy={op.busy} onClick={()=>{show('');op.run(()=>post(path+'/preview',{question}),r=>show(r.answer),'')}}>Preview reply</Button>
+      <Button disabled={!saved.revision||!question.trim()||!active||saved.provider!==f.provider} busy={op.busy} onClick={()=>{show('');op.run(()=>post(path+'/preview',{question}),r=>show(r.answer),'')}}>Preview reply</Button>
       {reply&&<p className="whitespace-pre-wrap break-words rounded-xl bg-brand-50 p-4 text-sm text-brand-900">{reply==='HANDOFF'?'This request would go to a human agent.':reply}</p>}
     </Panel>
     {confirm&&<ConfirmModal title="Delete prompt?" detail="This stops new AI replies and removes the saved instructions. Ticket history is preserved."
