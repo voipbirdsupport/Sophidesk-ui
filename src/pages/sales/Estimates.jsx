@@ -1,3 +1,4 @@
+import {Actions,Navigator} from './SalesActions';
 import SalesEmail from './SalesEmail';
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
@@ -36,6 +37,9 @@ export default function Estimates(){
   function mark(next){
     state.run(()=>changeStatus(row,next),()=>{list.reload();selected.reload()},'Estimate status updated');
   }
+  const [pending,requestEdit]=useState(null);
+  const editingRow=useQuery(signal=>detail('estimates',pending,signal),'edit:'+pending,!!pending);
+  if(pending)return <><Button variant="secondary" onClick={()=>requestEdit(null)}>Back to list</Button><QueryState query={editingRow}>{editingRow.data&&<EstimateEditor  row={editingRow.data} onClose={()=>requestEdit(null)} onDone={next=>{requestEdit(null);show(next);list.reload()}}/>}</QueryState></>;
   const columns=[
     {key:'number',label:'Estimate',render:r=><button className={linkStyle} onClick={()=>show(r.id)}>{number(r.number)}</button>},
     {key:'date',label:'Date',render:r=>date(r.date)},
@@ -49,7 +53,7 @@ export default function Estimates(){
     <PageHeader eyebrow="Sales" title="Estimates" description="Prepare quotes and track customer decisions.">
       {create&&<Button icon={Plus} onClick={()=>edit(true)}>New estimate</Button>}
     </PageHeader>
-    <Directory query={list} columns={columns} empty="No estimates yet" placeholder="Search customer, number or reference"
+    <Directory actions={r=><Actions kind="estimates" row={r} label={number(r.number)} view={()=>show(r.id)} edit={()=>requestEdit(r.id)} removed={list.reload}/>} query={list} columns={columns} empty="No estimates yet" placeholder="Search customer, number or reference"
       filter={(r,s)=>match(r,s)&&(status==='All'||status.toUpperCase()===r.status)}
       extra={<Choice aria-label="Filter by status" values={['All','Draft','Sent','Accepted','Declined','Invoiced']} value={status} onChange={e=>filter(e.target.value)}/>}/>
   </>;
@@ -66,19 +70,13 @@ export default function Estimates(){
           busy={conversion.busy} error={conversion.error} confirmText="Create draft invoice" onClose={()=>confirm(false)}
           onConfirm={()=>conversion.run(()=>convertEstimate(row),invoice=>{navigate('/sales/invoices?id='+invoice)})}/>}
         {update&&row.status==='DRAFT'&&<Button variant="secondary" icon={Pencil} onClick={()=>edit(true)}>Edit</Button>}
+        <Actions kind="estimates" row={row} label={number(row.number)} removed={()=>{show(null);list.reload()}}/>
         {update&&<SalesEmail key={row.id} row={row} number={number(row.number)} reload={()=>{list.reload();selected.reload()}}/>}
         <Button icon={Printer} onClick={()=>window.print()}>Print / Save PDF</Button>
       </>}
     </div>
-    <QueryState query={selected}>{row&&<div className="grid items-start gap-4 xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="hidden max-h-[78vh] overflow-auto rounded-xl border border-slate-200 bg-white xl:block">
-        {list.data?.map(r=><button key={r.id} onClick={()=>show(r.id)} aria-current={id===r.id}
-          className={'block w-full border-b border-slate-100 p-4 text-left text-xs hover:bg-slate-50 '+(id===r.id?'bg-brand-50 border-l-4 border-l-brand-700':'')}>
-          <strong className="block truncate text-sm">{r.customer}</strong>
-          <span className="my-1 block text-slate-500">{number(r.number)} · {date(r.date)}</span>
-          <span className="flex flex-wrap items-center justify-between gap-1"><StatusBadge value={r.status}/>{amount(r)}</span>
-        </button>)}
-      </aside>
+    <QueryState query={selected}>{row&&<div className="grid items-start gap-4 xl:grid-cols-[19rem_minmax(0,1fr)]">
+      <Navigator rows={list.data||[]} id={id} show={show} format={number} kind="Estimates" status={r=><StatusBadge value={r.status}/>}/>
       <div className="min-w-0 space-y-3">
         {update&&['DRAFT','SENT'].includes(row.status)&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs">
           {row.status==='DRAFT'?<>

@@ -3,7 +3,7 @@ import {Plus,Pencil,Trash2,Copy} from 'lucide-react';
 import {useAuth} from '../../auth/AuthProvider';
 import {useQuery} from '../../hooks/useQuery';
 import {PageHeader,Button,IconButton,Field,Textarea,QueryState} from '../../reusable/UI';
-import Modal from '../../reusable/Modal';
+import {Actions} from './SalesActions';
 import RecordEditor from '../../reusable/RecordEditor';
 import {customers,detail,save} from '../../services/sales';
 import {Fields,Directory,currencies,linkStyle} from './SalesUI';
@@ -69,10 +69,10 @@ function CustomerForm({f,set,readOnly=false}){
 export function CustomerEditor({id,onClose,onDone,readOnly=false}){
   const q=useQuery(signal=>detail('customers',id,signal),'customer:'+id,!!id);
   if(id&&!q.data) return <QueryState query={q}/>;
-  if(readOnly)return <Modal wide title="Customer details" onClose={onClose}>
+  if(readOnly)return <section className="space-y-5 rounded-xl border bg-white p-5"><PageHeader title="Customer details"><Button onClick={onClose}>Back to customers</Button></PageHeader>
     <div className="space-y-4"><CustomerForm readOnly f={q.data.profile} set={()=>{}}/></div>
-  </Modal>;
-  return <RecordEditor wide title={id?'Edit customer':'New customer'} initial={q.data?.profile||blank}
+  </section>;
+  return <RecordEditor page title={id?'Edit customer':'New customer'} initial={q.data?.profile||blank}
     onClose={onClose} onDone={onDone} onSave={f=>save('customers',q.data,{...f,name:f.name.trim()})}
     saveLabel={id?'Save changes':'Create customer'} message="Customer saved"
     render={(f,set)=><CustomerForm f={f} set={set}/>}/>;
@@ -82,15 +82,14 @@ export default function Customers(){
   const {can}=useAuth();
   const q=useQuery(customers,'sales-customers');
   const [selected,open]=useState(null);
-  const edit=can('SALES_DOCUMENTS:UPDATE');
+  if(selected!==null)return <CustomerEditor id={selected.id} readOnly={selected.view} onClose={()=>open(null)} onDone={q.reload}/>;
   return <>
     <PageHeader eyebrow="Sales" title="Customers" description="Billing profiles and contact people.">
-      {can('SALES_DOCUMENTS:CREATE')&&<Button icon={Plus} onClick={()=>open('')}>New customer</Button>}
+      {can('SALES_DOCUMENTS:CREATE')&&<Button icon={Plus} onClick={()=>open({id:''})}>New customer</Button>}
     </PageHeader>
-    <Directory query={q} columns={[{...columns[0],render:r=><button className={linkStyle} onClick={()=>open(r.id)}>{r.name}</button>},...columns.slice(1)]}
+    <Directory query={q} columns={[{...columns[0],render:r=><button className={linkStyle} onClick={()=>open({id:r.id,view:true})}>{r.name}</button>},...columns.slice(1)]}
       placeholder="Search names, companies, email or phone" empty="No customers yet"
       filter={(r,s)=>[r.name,r.company,r.email,r.phone,r.mobile].join(' ').toLowerCase().includes(s)}
-      actions={edit?r=><IconButton title={'Edit '+r.name} icon={Pencil} onClick={()=>open(r.id)}/>:null}/>
-    {selected!==null&&<CustomerEditor id={selected} readOnly={!!selected&&!edit} onClose={()=>open(null)} onDone={q.reload}/>}
+      actions={r=><Actions kind="customers" row={r} label={r.name} view={()=>open({id:r.id,view:true})} edit={()=>open({id:r.id})} removed={q.reload}/>}/>
   </>;
 }

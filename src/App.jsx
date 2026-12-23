@@ -1,3 +1,4 @@
+import Prompts from './pages/Prompts';
 import {Component,useState} from 'react';
 import {Route,Routes,Navigate,Link} from 'react-router-dom';
 import {useAuth} from './auth/AuthProvider';
@@ -55,6 +56,7 @@ export default function App(){
         <Route path="modules" element={guard(<CatalogPage key="modules" kind="modules"/>,['MODULES:READ'])}/>
         <Route path="departments" element={guard(<CatalogPage key="departments" kind="departments"/>,['DEPARTMENTS:READ'])}/>
         <Route path="integrations" element={guard(<Integrations/>,[],true)}/>
+        <Route path="prompts" element={guard(<Prompts/>,[],true)}/>
         <Route path="whatsapp-bot" element={guard(<WhatsAppBot/>,[],true)}/>
         <Route path="audit" element={guard(<AuditLogs/>,[],true)}/>
         <Route path="profile" element={<Profile/>}/>

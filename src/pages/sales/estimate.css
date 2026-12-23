@@ -5,20 +5,20 @@
 }
 .estimate-paper :is(header,section) {display:grid;grid-template-columns:1.5fr 1fr;gap:24px;padding-bottom:24px}
 .estimate-paper :is(header,section)>:last-child{text-align:right}
-.estimate-paper header {border-bottom:3px solid #11765c;margin-bottom:22px}
+.estimate-paper header {border-bottom:3px solid #002C66;margin-bottom:22px}
 .estimate-paper img {max-width:185px;max-height:72px;object-fit:contain;margin-bottom:12px}
-.estimate-paper h2 {font-size:32px;letter-spacing:-1px;font-weight:700;color:#105f50}
-.estimate-paper h3 {color:#106450;font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:11px;margin-bottom:6px;break-after:avoid}
+.estimate-paper h2 {font-size:32px;letter-spacing:-1px;font-weight:700;color:#001a40}
+.estimate-paper h3 {color:#002454;font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:11px;margin-bottom:6px;break-after:avoid}
 .estimate-paper p{white-space:pre-wrap}
 .estimate-paper table{width:100%;margin:12px 0 20px;text-align:right;font-size:12px}
 .estimate-paper tr,.estimate-sum,.estimate-bank{break-inside:avoid}
-.estimate-paper :is(th,td){vertical-align:top;padding:9px 6px;border-bottom:1px solid #d7e4e0}
+.estimate-paper :is(th,td){vertical-align:top;padding:9px 6px;border-bottom:1px solid #d5e3f2}
 .estimate-paper :is(th,td):first-child{text-align:left;width:40%}
-.estimate-paper th{background:#e9f5f0;color:#105f50}
+.estimate-paper th{background:#eef4fa;color:#001a40}
 .estimate-paper td p{color:#506274}
 .estimate-sum{max-width:320px;margin:0 0 24px auto}
 .estimate-sum p{display:flex;justify-content:space-between;padding:5px 8px}
-.estimate-sum p:last-child{background:#e9f5f0;font-weight:bold;font-size:16px}
+.estimate-sum p:last-child{background:#eef4fa;font-weight:bold;font-size:16px}
 .estimate-bank,.estimate-paper>p{margin-bottom:20px}
 @media print {
   body:has(.sales-print)>:not(.sales-print){display:none!important}

@@ -28,7 +28,7 @@ function SettingsForm({record,reload}){
   const save=useMutation(),upload=useMutation();
   const set=(key,value)=>update(prev=>({...prev,[key]:value}));
   const props={value:profile,set};
-  return <form className="mx-auto max-w-5xl space-y-4" onSubmit={e=>{
+  return <form className="w-full space-y-4" onSubmit={e=>{
     e.preventDefault();
     if(!upload.busy)save.run(()=>saveSettings(record.version,profile),reload,'Sales settings saved');
   }}>

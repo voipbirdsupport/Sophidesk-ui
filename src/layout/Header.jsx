@@ -1,3 +1,4 @@
+import {Handoffs} from '../pages/Prompts';
 import {useEffect,useRef,useState} from 'react';
 import {ChevronDown,LogOut,Menu,Moon,PanelLeftClose,PanelLeftOpen,Settings,Sun,UserRound} from 'lucide-react';
 import {Link,useLocation} from 'react-router-dom';
@@ -42,7 +43,7 @@ export default function Header({collapsed,openMenu,toggle,darkMode,toggleDarkMod
       <button type="button" onClick={toggleDarkMode} aria-label={darkMode?'Use light mode':'Use dark mode'} aria-pressed={darkMode} title={darkMode?'Use light mode':'Use dark mode'} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600">
         {darkMode?<Sun size={18}/>:<Moon size={18}/>}
       </button>
-      <NotificationBell/>
+      {admin&&<Handoffs/>}<NotificationBell/>
       <div className="relative" ref={menu}>
         <button onClick={()=>setOpen(v=>!v)} aria-expanded={open} aria-label="Account menu" className="flex items-center gap-2 rounded-lg p-1 text-left hover:bg-slate-50">
           <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{initials(user.displayName)}</div>

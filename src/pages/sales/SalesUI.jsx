@@ -3,7 +3,7 @@ import {Field,Input,Select,Textarea,Panel,SectionTitle,SearchInput} from '../../
 import DataTable from '../../reusable/DataTable';
 import {usePage} from '../../hooks/useQuery';
 
-export const currencies=['AED','USD','PKR'];
+export const currencies=['AED','USD','INR','PKR'];
 export const formGrid='grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
 export const linkStyle='text-left font-semibold text-brand-700 hover:underline break-words';
 export function Choice({values,...props}){

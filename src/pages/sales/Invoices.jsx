@@ -1,3 +1,5 @@
+import {Banknote,CalendarClock,CalendarRange,AlarmClock,Hourglass} from 'lucide-react';
+import {Actions,Navigator} from './SalesActions';
 import SalesEmail from './SalesEmail';
 import {useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -18,7 +20,7 @@ import {invoiceNo,today,methods,summary,status} from './invoiceMath';
 
 const colors={
   DRAFT:'bg-slate-100 text-slate-600', SENT:'bg-blue-50 text-blue-800',
-  PARTIAL:'bg-amber-50 text-amber-800', OVERDUE:'bg-rose-50 text-rose-800', PAID:'bg-emerald-50 text-emerald-800'
+  PARTIAL:'bg-amber-50 text-amber-800', OVERDUE:'bg-rose-50 text-rose-800', PAID:'bg-brand-50 text-brand-800'
 };
 function Badge({value}){
   return <span className={'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold '+colors[value]}>
@@ -37,13 +39,16 @@ function Receivables({rows}){
       <Choice values={currencies} value={currency} aria-label="Summary currency" onChange={e=>choose(e.target.value)}/>
     </div>
     <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-      {[['Outstanding',s.outstanding],['Due today',s.due],['Next 30 days',s.soon],['Overdue',s.late],['Average days to pay',s.average]].map(([key,value],index)=>
-        <div key={key} className={'rounded-xl p-3 '+(index===0?'col-span-2 bg-brand-900 text-white lg:col-span-1':'bg-slate-50')}>
-          <dt className="text-xs font-medium opacity-80">{key}</dt>
+      {[['Outstanding',s.outstanding],['Due today',s.due],['Next 30 days',s.soon],['Overdue',s.late],['Average days to pay',s.average]].map(([key,value],index)=>{
+        const Icon=[Banknote,CalendarClock,CalendarRange,AlarmClock,Hourglass][index];
+        return <div key={key} className={'relative rounded-xl p-3 pr-10 '+(index===0?'col-span-2 bg-brand-900 text-white lg:col-span-1':'bg-slate-50')}>
+          <dt className="text-xs font-medium opacity-80">{key}
+            <Icon aria-hidden size={20} className="absolute right-3 top-1/2 -translate-y-1/2"/>
+          </dt>
           <dd className={'mt-1 break-words text-base font-bold tabular-nums '+(index===3&&value!=='0.00'?'text-rose-600':'')}>
             {index===4?value??'—':money(currency,value)}
           </dd>
-        </div>)}
+        </div>})}
     </dl>
   </Panel>;
 }
@@ -87,8 +92,11 @@ export default function Invoices(){
     q.reload();
     current.reload();
   }
+  const [pending,requestEdit]=useState(null);
+  const editingRow=useQuery(signal=>detail('invoices',pending,signal),'edit:'+pending,!!pending);
   if(editor&&editor.id===id)return <EstimateEditor invoice row={editor.row} onClose={()=>edit(null)}
     onDone={next=>{show(next);reload()}}/>;
+  if(pending)return <><Button variant="secondary" onClick={()=>requestEdit(null)}>Back to list</Button><QueryState query={editingRow}>{editingRow.data&&<EstimateEditor invoice row={editingRow.data} onClose={()=>requestEdit(null)} onDone={next=>{requestEdit(null);show(next);q.reload()}}/>}</QueryState></>;
   const columns=[
     {key:'number',label:'Invoice',render:r=><button className={linkStyle} onClick={()=>show(r.id)}>{invoiceNo(r.number)}</button>},
     {key:'date',label:'Issued',render:r=>date(r.date)},
@@ -105,7 +113,7 @@ export default function Invoices(){
       {create&&<Button icon={Plus} onClick={()=>edit({id:null})}>New invoice</Button>}
     </PageHeader>
     {q.data&&!q.error&&<Receivables rows={q.data}/>}
-    <Directory query={q} columns={columns} placeholder="Search customer, invoice or order" empty="No invoices yet"
+    <Directory actions={r=><Actions kind="invoices" row={r} label={invoiceNo(r.number)} view={()=>show(r.id)} edit={()=>requestEdit(r.id)} removed={q.reload}/>} query={q} columns={columns} placeholder="Search customer, invoice or order" empty="No invoices yet"
       filter={(r,s)=>(filter==='All'||status(r)===filter.toUpperCase())&&[r.customer,r.reference,invoiceNo(r.number)].join(' ').toLowerCase().includes(s)}
       extra={<Choice aria-label="Invoice status" values={['All','Draft','Sent','Partial','Overdue','Paid']} value={filter} onChange={e=>select(e.target.value)}/>}/>
   </>;
@@ -115,21 +123,15 @@ export default function Invoices(){
       {row&&<>
         <Badge value={status(row)}/><span className="flex-1"/>
         {!row.sent&&update&&<Button variant="secondary" icon={Pencil} onClick={()=>edit({row,id})}>Edit</Button>}
+        <Actions kind="invoices" row={row} label={invoiceNo(row.number)} removed={()=>{show(null);q.reload()}}/>
         {update&&<SalesEmail key={row.id} row={row} invoice number={invoiceNo(row.number)} reload={reload}/>}
         <Button variant="secondary" icon={Printer} onClick={()=>window.print()}>Print / Save PDF</Button>
         {update&&!row.sent&&<Button onClick={()=>{sent.clear();setDialog('send')}}>Mark as sent</Button>}
         {update&&row.sent&&status(row)!=='PAID'&&<Button icon={Wallet} disabled={row.document.date>today()} onClick={()=>setDialog('pay')}>Record payment</Button>}
       </>}
     </div>
-    <QueryState query={current}>{row&&<div className="grid items-start gap-4 xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="hidden max-h-[78vh] overflow-auto rounded-xl border border-slate-200 bg-white xl:block">
-        {q.data?.map(r=><button key={r.id} onClick={()=>show(r.id)} aria-current={id===r.id}
-          className={'block w-full border-b border-slate-100 p-4 text-left text-xs hover:bg-slate-50 '+(id===r.id?'bg-brand-50 border-l-4 border-l-brand-700':'')}>
-          <strong className="block truncate text-sm">{r.customer}</strong>
-          <span className="my-2 block text-slate-500">{invoiceNo(r.number)} · {date(r.date)}</span>
-          <span className="flex flex-wrap items-center justify-between gap-1"><Badge value={status(r)}/>{money(r.currency,r.amount)}</span>
-        </button>)}
-      </aside>
+    <QueryState query={current}>{row&&<div className="grid items-start gap-4 xl:grid-cols-[19rem_minmax(0,1fr)]">
+      <Navigator rows={q.data||[]} id={id} show={show} format={invoiceNo} kind="Invoices" status={r=><Badge value={status(r)}/>}/>
       <div className="min-w-0 space-y-3">
         {!row.company.name&&<p className="text-sm text-amber-700">Company details are missing. Complete Sales settings and save the draft again.</p>}
         <div className="overflow-x-auto rounded-xl border border-slate-200 shadow-panel"><Document invoice row={row}/></div>

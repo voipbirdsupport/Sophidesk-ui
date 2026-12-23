@@ -1,15 +1,15 @@
 import {useEffect,useState} from 'react';
-import {Package,Pencil,Trash2,Plus,RefreshCw} from 'lucide-react';
+import {Package,Eye,Pencil,Trash2,Plus,RefreshCw} from 'lucide-react';
 import {useAuth} from '../../auth/AuthProvider';
 import {usePage,useQuery} from '../../hooks/useQuery';
 import {Button,Field,IconButton,Input,PageHeader,SearchInput,Select} from '../../reusable/UI';
 import DataTable from '../../reusable/DataTable';
-import {ConfirmModal} from '../../reusable/Modal';
+import Modal,{ConfirmModal} from '../../reusable/Modal';
 import {useMutation} from '../../hooks/useMutation';
 import RecordEditor from '../../reusable/RecordEditor';
 import {inventory} from '../../services/inventoryService';
 
-const currencies=['AED','USD','PKR'].map(value=>({value,label:value}));
+const currencies=['AED','USD','INR','PKR'].map(value=>({value,label:value}));
 const amount=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const columns=[
   {key:'product',label:'Product',render:item=>
@@ -27,6 +27,7 @@ export default function Inventory() {
   const {can}=useAuth();
   const create=can('INVENTORY:CREATE');
   const pager=usePage();
+  const [view,inspect]=useState(null);
   const [editing,setEditing]=useState(null);
   const [removing,setRemoving]=useState(null);
   const removal=useMutation();
@@ -51,10 +52,11 @@ export default function Inventory() {
       {create&&<Button icon={Plus} onClick={()=>setEditing({product:'',currency:'AED',rate:''})}>Add item</Button>}
     </PageHeader>
     <DataTable query={query} pager={pager} columns={columns}
-      actions={(update||remove)?row=><>
+      actions={row=><>
+        <IconButton title={'View '+row.product} icon={Eye} onClick={()=>inspect(row)}/>
         {update&&<IconButton title={'Edit '+row.product} icon={Pencil} onClick={()=>setEditing(row)}/>}
         {remove&&<IconButton title={'Delete '+row.product} icon={Trash2} onClick={()=>{removal.clear();setRemoving(row)}}/>}
-      </>:null}
+      </>}
       emptyTitle={search?'No matching products':'No items yet'}
       emptyDetail={search?'Try a different product name.':create?'Add your first product and choose a currency.':'Products will appear here when added.'}
       toolbar={<>
@@ -65,6 +67,7 @@ export default function Inventory() {
       detail={`Remove ${removing.product} (${removing.currency}) from inventory? Saved estimates will keep their original prices.`}
       error={removal.error} busy={removal.busy} onClose={()=>setRemoving(null)}
       onConfirm={()=>removal.run(()=>inventory.remove(removing),()=>{setRemoving(null);query.reload()},'Item deleted')}/>}
+    {view&&<Modal title="Item details" onClose={()=>inspect(null)}><strong>{view.product}</strong><p>Unit rate · {view.currency} {amount.format(view.rate)}</p></Modal>}
     {editing&&(editing.id?update:create)&&<RecordEditor title={editing.id?'Edit item':'Add item'}
       saveLabel={editing.id?'Save changes':'Create item'} message={editing.id?'Item updated':'Item created'}
       initial={editing} onClose={()=>setEditing(null)} onDone={editing.id?query.reload:saved}
