@@ -9,6 +9,10 @@ import Inbox from './pages/Inbox';
 import Tickets from './pages/Tickets';
 import TicketDetail from './pages/TicketDetail';
 import Reminders from './pages/Reminders';
+import Inventory from './pages/sales/Inventory';
+import Customers from './pages/sales/Customers';
+import Estimates from './pages/sales/Estimates';
+import Invoices from './pages/sales/Invoices';
 import SalesPipeline from './pages/SalesPipeline';
 import Users from './pages/Users';
 import Roles from './pages/Roles';
@@ -39,6 +43,10 @@ export default function App(){
         <Route path="tickets/:id" element={guard(<TicketDetail/>,['TICKETS:READ'])}/>
         <Route path="reminders" element={guard(<Reminders/>,['TICKETS:READ','TASKS:READ'])}/>
         <Route path="reports" element={guard(<Reports/>,['TICKETS:READ'])}/>
+        <Route path="sales/inventory" element={guard(<Inventory/>,['INVENTORY:READ'])}/>
+        <Route path="sales/customers" element={guard(<Customers/>,['SALES_PIPELINE:READ'])}/>
+        <Route path="sales/estimates" element={guard(<Estimates/>,['SALES_PIPELINE:READ'])}/>
+        <Route path="sales/invoices" element={guard(<Invoices/>,['SALES_PIPELINE:READ'])}/>
         <Route path="sales-pipeline" element={guard(<SalesPipeline/>,['SALES_PIPELINE:READ'])}/>
         <Route path="users" element={guard(<Users/>,['USERS:READ'])}/>
         <Route path="roles" element={guard(<Roles/>,['ROLES:READ'])}/>
