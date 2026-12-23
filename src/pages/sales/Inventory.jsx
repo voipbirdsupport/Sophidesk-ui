@@ -1,9 +1,11 @@
 import {useEffect,useState} from 'react';
-import {Package,Plus,RefreshCw} from 'lucide-react';
+import {Package,Pencil,Trash2,Plus,RefreshCw} from 'lucide-react';
 import {useAuth} from '../../auth/AuthProvider';
 import {usePage,useQuery} from '../../hooks/useQuery';
 import {Button,Field,IconButton,Input,PageHeader,SearchInput,Select} from '../../reusable/UI';
 import DataTable from '../../reusable/DataTable';
+import {ConfirmModal} from '../../reusable/Modal';
+import {useMutation} from '../../hooks/useMutation';
 import RecordEditor from '../../reusable/RecordEditor';
 import {inventory} from '../../services/inventoryService';
 
@@ -25,7 +27,10 @@ export default function Inventory() {
   const {can}=useAuth();
   const create=can('INVENTORY:CREATE');
   const pager=usePage();
-  const [adding,setAdding]=useState(false);
+  const [editing,setEditing]=useState(null);
+  const [removing,setRemoving]=useState(null);
+  const removal=useMutation();
+  const update=can('INVENTORY:UPDATE'), remove=can('INVENTORY:DELETE');
   const [input,setInput]=useState('');
   const [search,setSearch]=useState('');
   const {page,size,setPage}=pager;
@@ -43,18 +48,30 @@ export default function Inventory() {
   }
   return <>
     <PageHeader eyebrow="Sales" title="Inventory" description="Products and their selling rates.">
-      {create&&<Button icon={Plus} onClick={()=>setAdding(true)}>Add item</Button>}
+      {create&&<Button icon={Plus} onClick={()=>setEditing({product:'',currency:'AED',rate:''})}>Add item</Button>}
     </PageHeader>
     <DataTable query={query} pager={pager} columns={columns}
+      actions={(update||remove)?row=><>
+        {update&&<IconButton title={'Edit '+row.product} icon={Pencil} onClick={()=>setEditing(row)}/>}
+        {remove&&<IconButton title={'Delete '+row.product} icon={Trash2} onClick={()=>{removal.clear();setRemoving(row)}}/>}
+      </>:null}
       emptyTitle={search?'No matching products':'No items yet'}
       emptyDetail={search?'Try a different product name.':create?'Add your first product and choose a currency.':'Products will appear here when added.'}
       toolbar={<>
         <SearchInput value={input} onChange={value=>setInput(value.slice(0,160))} placeholder="Search products" className="flex-1"/>
         <IconButton title="Refresh inventory" icon={RefreshCw} onClick={query.reload}/>
       </>}/>
-    {adding&&create&&<RecordEditor title="Add item" saveLabel="Create item" message="Item created"
-      initial={{product:'',currency:'AED',rate:''}} onClose={()=>setAdding(false)} onDone={saved}
-      onSave={item=>inventory.create({...item,product:item.product.trim()})}
+    {removing&&remove&&<ConfirmModal title="Delete item?" confirmText="Delete item"
+      detail={`Remove ${removing.product} (${removing.currency}) from inventory? Saved estimates will keep their original prices.`}
+      error={removal.error} busy={removal.busy} onClose={()=>setRemoving(null)}
+      onConfirm={()=>removal.run(()=>inventory.remove(removing),()=>{setRemoving(null);query.reload()},'Item deleted')}/>}
+    {editing&&(editing.id?update:create)&&<RecordEditor title={editing.id?'Edit item':'Add item'}
+      saveLabel={editing.id?'Save changes':'Create item'} message={editing.id?'Item updated':'Item created'}
+      initial={editing} onClose={()=>setEditing(null)} onDone={editing.id?query.reload:saved}
+      onSave={({product,currency,rate})=>{
+        const body={product:product.trim(),currency,rate};
+        return editing.id?inventory.update(editing,body):inventory.create(body);
+      }}
       render={(item,set)=><>
         <Field label="Product name" required>
           <Input required maxLength={160} pattern=".*\S.*" title="Enter a product name" placeholder="e.g. IP phone"
