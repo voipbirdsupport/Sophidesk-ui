@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Copy,Monitor,Send,ShieldCheck} from 'lucide-react';
+import {Copy,Maximize,Monitor,Send,ShieldCheck} from 'lucide-react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {useAuth} from '../auth/AuthProvider';
 import {useQuery} from '../hooks/useQuery';
@@ -17,7 +17,9 @@ function Session({ticket}){
   const [target,choose]=useState('');
   const [sent,setSent]=useState(false);
   const [copied,copy]=useState('');
+  const [viewerError,setViewerError]=useState('');
   const frame=useRef(null);
+  const viewer=useRef(null);
   const start=useMutation(),send=useMutation();
   const enabled=can('INBOX:READ','INBOX:CREATE','TICKETS:READ')&&activeTicket(ticket);
   const destinations=useQuery(s=>inbox.targets(ticket.id,s),'assist:'+ticket.id+':targets',enabled&&ready);
@@ -35,8 +37,17 @@ function Session({ticket}){
   },[room]);
   const message=room?`${user.displayName} · SophiDesk Assist ${number}\nOpen this private link on your Windows computer within 10 minutes, then select Open SophiAssist. Review screen sharing and optional mouse and keyboard access in the app. You can stop sharing at any time.\n${room.invite}`:'';
   function create(){
-    setReady(false);choose('');setSent(false);copy('');send.clear();
+    setReady(false);choose('');setSent(false);copy('');setViewerError('');send.clear();
     start.run(()=>post('/tickets/'+ticket.id+'/assist',{}),r=>setRoom({...r,requestId:newId()}),null);
+  }
+  async function fullscreen(){
+    try{
+      setViewerError('');
+      if(document.fullscreenElement===viewer.current)await document.exitFullscreen();
+      else await viewer.current.requestFullscreen();
+    }catch{
+      setViewerError('Fullscreen is unavailable in this browser.');
+    }
   }
   return <div className="space-y-4">
     <Panel className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -47,7 +58,17 @@ function Session({ticket}){
       {start.error&&<ErrorState error={start.error}/>}
     </Panel>
     {room&&<Panel className="overflow-hidden">
-      <iframe title="Assist live screen" ref={frame} onLoad={()=>frame.current?.contentWindow?.postMessage('assist-check',new URL(room.viewer).origin)} className="h-[65vh] min-h-[420px] w-full border-0" src={room.viewer} allowFullScreen referrerPolicy="no-referrer"/>
+      <div ref={viewer} className="flex w-full flex-col bg-slate-950 fullscreen:h-full">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-white">
+          <span className="text-sm font-semibold">Live session</span>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" icon={Maximize} onClick={fullscreen}>Toggle fullscreen</Button>
+            <Button variant="secondary" onClick={()=>{setRoom(null);setReady(false)}}>Close viewer</Button>
+          </div>
+          {viewerError&&<p className="basis-full text-sm" role="status">{viewerError}</p>}
+        </div>
+        <iframe title="Assist live screen" ref={frame} onLoad={()=>frame.current?.contentWindow?.postMessage('assist-check',new URL(room.viewer).origin)} className="block h-[calc(100dvh-12rem)] min-h-[360px] w-full flex-1 border-0" src={room.viewer} allowFullScreen referrerPolicy="no-referrer"/>
+      </div>
       {ready&&<div className="space-y-3 border-t p-4">
         <p className="text-sm font-semibold">Private invitation · One use · Expires in 10 minutes</p>
         <div className="flex flex-wrap items-end gap-3">
@@ -61,7 +82,6 @@ function Session({ticket}){
         {copied&&<p role="status" className="text-sm">{copied}</p>}
         {(send.error||destinations.error)&&<ErrorState error={send.error||destinations.error}/>}
       </div>}
-      <div className="p-3"><Button variant="secondary" onClick={()=>{setRoom(null);setReady(false)}}>Close viewer</Button></div>
     </Panel>}
     <Panel className="space-y-2 p-5 text-sm text-slate-600">
       <h2 className="flex items-center gap-2 font-semibold text-ink"><ShieldCheck size={18}/>Customer-approved screen sharing</h2>
