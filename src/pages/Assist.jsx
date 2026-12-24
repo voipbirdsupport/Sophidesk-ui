@@ -33,7 +33,7 @@ function Session({ticket}){
     window.addEventListener('message',receive);
     return ()=>window.removeEventListener('message',receive);
   },[room]);
-  const message=room?`${user.displayName} · SophiDesk Assist ${number}\nOpen this private link on your computer within 10 minutes. Choose view-only sharing or, if available, approve Windows control. You can stop at any time.\n${room.invite}`:'';
+  const message=room?`${user.displayName} · SophiDesk Assist ${number}\nOpen this private link on your computer within 10 minutes. Approve screen sharing to receive visual guidance. You keep control of your PC. You can stop at any time.\n${room.invite}`:'';
   function create(){
     setReady(false);choose('');setSent(false);copy('');send.clear();
     start.run(()=>post('/tickets/'+ticket.id+'/assist',{}),r=>setRoom({...r,requestId:newId()}),null);
@@ -65,10 +65,7 @@ function Session({ticket}){
     </Panel>}
     <Panel className="space-y-2 p-5 text-sm text-slate-600">
       <h2 className="flex items-center gap-2 font-semibold text-ink"><ShieldCheck size={18}/>Customer-approved screen sharing</h2>
-      <p>Keep this page open. Browser sharing is view-only. Windows control requires the approved portable client. Select Disconnect in Assist to end the session.</p>
-      <details><summary className="cursor-pointer font-semibold text-brand-800">Need mouse and keyboard control on Windows?</summary>
-        <p className="mt-2">If enabled, the customer downloads SophiDesk Assist, verifies the invitation and approves help. Confirm their RustDesk ID privately, enter it in the embedded console, and wait for their approval. End the session using Disconnect in Assist.</p>
-      </details>
+      <p>Keep this page open. Click the shared video to highlight where the customer should look in Assist. Only the customer can operate their computer. Either participant can disconnect.</p>
     </Panel>
   </div>;
 }
