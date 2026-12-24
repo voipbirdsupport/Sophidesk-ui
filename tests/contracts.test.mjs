@@ -16,10 +16,18 @@ test('active ticket rules',()=>{assert.equal(activeTicket({status:'OPEN'}),true)
 test('provider fields never serialize secrets into public settings',()=>{assert.deepEqual(settingsPayload('WHATSAPP_CLOUD',{phoneNumberId:'123',accessToken:'secret',appSecret:'secret',apiVersion:'v25.0',appId:''}),{phoneNumberId:'123',apiVersion:'v25.0'});assert.equal(Object.keys(PROVIDERS).length,7);});
 test('email defaults use secure supported port combinations',()=>{const s=providerDefaults('EMAIL_SMTP_IMAP');assert.equal(s.smtpPort,'587');assert.equal(s.smtpTlsMode,'STARTTLS');assert.equal(s.imapPort,'993');assert.equal(s.imapTlsMode,'TLS');assert.equal(s.initialImport,'NEW_ONLY');});
 function reset(){const store=new Map();globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};}
-const pair=(n=1)=>({accessToken:`access-${n}`,refreshToken:`refresh-${n}`,expiresIn:900});
-test('session stores rotated token pair together and notifies subscribers',()=>{reset();let seen=[];const unsub=subscribeSession(s=>seen.push(s?.accessToken));saveSession(pair(),'a');saveSession(pair(2),'a');assert.deepEqual(seen,['access-1','access-2']);assert.equal(getSession().refreshToken,'refresh-2');unsub();});
-test('logout tombstone hides in-flight session before purge',()=>{reset();saveSession(pair(),'a');invalidateSession('a');assert.equal(getSession(),null);assert.equal(getStoredSession().id,'a');assert.throws(()=>saveSession(pair(2),'a'));purgeSession('a');assert.equal(localStorage.getItem(SESSION_KEY),null);assert.equal(localStorage.getItem(REVOKED_KEY),'a');});
-test('stale logout cannot clear another session',()=>{reset();saveSession(pair(),'a');clearSession('a');saveSession(pair(2),'b');assert.equal(clearSession('a'),false);assert.equal(getSession().id,'b');assert.equal(purgeSession('a'),false);});
+const pair=(sessionId='a')=>({sessionId,expiresIn:900});
+test('session signals rotation without persisting credentials',()=>{
+ reset();const seen=[];const unsub=subscribeSession(s=>seen.push(s?.revision));
+ const a=saveSession({...pair(),accessToken:'secret',refreshToken:'secret'},'a');
+ assert.doesNotMatch(localStorage.getItem(SESSION_KEY),/secret|accessToken|refreshToken/);
+ const b=saveSession(pair(),'a');
+ assert.deepEqual(seen,[a.revision,b.revision]);assert.notEqual(a.revision,b.revision);unsub();
+ assert.throws(()=>saveSession(pair('b'),'a'));
+});
+test('old bearer sessions are purged',()=>{reset();localStorage.setItem(SESSION_KEY,JSON.stringify({accessToken:'old'}));assert.equal(getSession(),null);assert.equal(localStorage.getItem(SESSION_KEY),null);});
+test('logout tombstone hides in-flight session before purge',()=>{reset();saveSession(pair(),'a');invalidateSession('a');assert.equal(getSession(),null);assert.equal(getStoredSession().id,'a');assert.throws(()=>saveSession(pair(),'a'));purgeSession('a');assert.equal(localStorage.getItem(SESSION_KEY),null);assert.equal(localStorage.getItem(REVOKED_KEY),'a');});
+test('stale logout cannot clear another session',()=>{reset();saveSession(pair(),'a');clearSession('a');saveSession(pair('b'),'b');assert.equal(clearSession('a'),false);assert.equal(getSession().id,'b');assert.equal(purgeSession('a'),false);});
 test('corrupt storage is treated as no session',()=>{reset();localStorage.setItem(SESSION_KEY,'bad json');assert.equal(getSession(),null);});
 
 test('External customer API email classification and owner extension settings are allowed without credentials leaking',()=>{

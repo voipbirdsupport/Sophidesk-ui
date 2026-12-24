@@ -20,7 +20,7 @@ test('identifier generation fails closed if no cryptographic random source is av
   finally{Object.defineProperty(globalThis,'crypto',original);}
 });
 function reset(){const map=new Map();globalThis.localStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};}
-const pair=n=>({accessToken:`a${n}`,refreshToken:`r${n}`,expiresIn:900});
-test('each rotated pair gets a unique non-secret coordination revision',()=>{reset();const a=saveSession(pair(1),'s');const b=saveSession(pair(2),'s');assert.match(a.revision,uuid);assert.match(b.revision,uuid);assert.notEqual(a.revision,b.revision);assert.equal(getSession().refreshToken,'r2');});
-test('follower reads the new pair after another tab rotates',async()=>{reset();const old=saveSession(pair(1),'s');setTimeout(()=>saveSession(pair(2),'s'),30);assert.equal((await waitForRotation(old,1000)).accessToken,'a2');});
+const pair=n=>({sessionId:'s',expiresIn:900+n});
+test('each rotated pair gets a unique non-secret coordination revision',()=>{reset();const a=saveSession(pair(1),'s');const b=saveSession(pair(2),'s');assert.match(a.revision,uuid);assert.match(b.revision,uuid);assert.notEqual(a.revision,b.revision);assert.equal(getSession().revision,b.revision);});
+test('follower reads the new pair after another tab rotates',async()=>{reset();const old=saveSession(pair(1),'s');setTimeout(()=>saveSession(pair(2),'s'),30);assert.notEqual((await waitForRotation(old,1000)).revision,old.revision);});
 test('follower never retries an uncertain generation and stops on logout',async()=>{reset();const old=saveSession(pair(1),'s');await assert.rejects(waitForRotation(old,0),/could not be confirmed/);clearSession('s');await assert.rejects(waitForRotation(old,100),/Session changed/);});

@@ -1,6 +1,6 @@
 import {getSession} from './session.js';
 
-// Web Locks are unavailable on ordinary HTTP LAN origins. IndexedDB read-write
+// Fallback for browsers without Web Locks. IndexedDB read-write
 // transactions supply an atomic, origin-wide claim instead. Never steal a claim:
 // a tab might have sent its refresh token before crashing. Re-login on uncertainty.
 const databaseName='omnicrm-auth-coordination-v1';
@@ -42,7 +42,7 @@ export async function waitForRotation(stale,timeoutMs=26000){
   for(;;){
     const current=getSession();
     if(!current||current.id!==stale.id)throw new Error('Session changed.');
-    if(current.accessToken!==stale.accessToken)return current;
+    if(current.revision!==stale.revision)return current;
     if(Date.now()>=deadline)throw new Error('Session refresh could not be confirmed. Please sign in again.');
     await new Promise(resolve=>setTimeout(resolve,150));
   }
