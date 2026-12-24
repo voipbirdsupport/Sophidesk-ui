@@ -25,6 +25,7 @@ import WhatsAppBot from './pages/WhatsAppBot';
 import AuditLogs from './pages/AuditLogs';
 import Profile from './pages/Profile';
 import ContactLookup from './pages/ContactLookup';
+import Assist from './pages/Assist';
 import Reports from './pages/Reports';
 import {EmptyState} from './reusable/UI';
 class ErrorBoundary extends Component{constructor(p){super(p);this.state={failed:false};}static getDerivedStateFromError(){return {failed:true};}render(){return this.state.failed?<div className="p-8"><EmptyState title="Something went wrong" detail="Reload the page to recover your workspace."><button className="rounded-lg bg-brand-700 px-4 py-2 text-white" onClick={()=>window.location.reload()}>Reload page</button></EmptyState></div>:this.props.children;}}
@@ -45,7 +46,8 @@ export default function App(){
         <Route path="tickets" element={guard(<Tickets/>,['TICKETS:READ'])}/>
         <Route path="tickets/:id" element={guard(<TicketDetail/>,['TICKETS:READ'])}/>
         <Route path="reminders" element={guard(<Reminders/>,['TICKETS:READ','TASKS:READ'])}/>
-        <Route path="reports" element={guard(<Reports/>,['TICKETS:READ'])}/>
+        <Route path="assist" element={guard(<Assist/>,['TICKETS:READ'])}/>
+        <Route path="reports" element={guard(<Reports/>,['AGENT_PERFORMANCE:READ'])}/>
         <Route path="sales/settings" element={guard(<SalesSettings/>,[],true)}/>
         <Route path="sales/inventory" element={guard(<Inventory/>,['INVENTORY:READ'])}/>
         <Route path="sales/customers" element={guard(<Customers/>,['SALES_DOCUMENTS:READ'])}/>

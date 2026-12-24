@@ -1,6 +1,6 @@
 
-import {Settings,Package,Contact,FileText,Receipt,LayoutDashboard,Inbox,Ticket,CalendarClock,ChartNoAxesCombined,Users,ShieldCheck,Boxes,Building2,PlugZap,ScrollText,BarChart3,Bot} from 'lucide-react';
-export const navGroups=[{name:'Workspace',items:[{path:'/',title:'Dashboard',icon:LayoutDashboard},{path:'/inbox',title:'Omnichannel inbox',icon:Inbox,permissions:['INBOX:READ','TICKETS:READ']},{path:'/tickets',title:'Tickets',icon:Ticket,permissions:['TICKETS:READ']},{path:'/reminders',title:'Task reminders',icon:CalendarClock,permissions:['TICKETS:READ','TASKS:READ']},{path:'/reports',title:'Agent performance',icon:BarChart3,permissions:['TICKETS:READ']}]},{name:'Sales',items:[
+import {Monitor,Settings,Package,Contact,FileText,Receipt,LayoutDashboard,Inbox,Ticket,CalendarClock,ChartNoAxesCombined,Users,ShieldCheck,Boxes,Building2,PlugZap,ScrollText,BarChart3,Bot} from 'lucide-react';
+export const navGroups=[{name:'Workspace',items:[{path:'/',title:'Dashboard',icon:LayoutDashboard},{path:'/inbox',title:'Omnichannel inbox',icon:Inbox,permissions:['INBOX:READ','TICKETS:READ']},{path:'/tickets',title:'Tickets',icon:Ticket,permissions:['TICKETS:READ']},{path:'/assist',title:'Assist',icon:Monitor,permissions:['TICKETS:READ']},{path:'/reminders',title:'Task reminders',icon:CalendarClock,permissions:['TICKETS:READ','TASKS:READ']},{path:'/reports',title:'Agent performance',icon:BarChart3,permissions:['AGENT_PERFORMANCE:READ']}]},{name:'Sales',items:[
   {path:'/sales/inventory',title:'Inventory',icon:Package,permissions:['INVENTORY:READ']},
   {path:'/sales/customers',title:'Customers',icon:Contact,permissions:['SALES_DOCUMENTS:READ']},
   {path:'/sales/estimates',title:'Estimates',icon:FileText,permissions:['SALES_DOCUMENTS:READ']},
