@@ -34,5 +34,10 @@ export default function GraphThreadHistory({ticketId,revision=0,poll=false}){
   const rows=q.data?.content||[];
 
   if(!rows.length&&!q.data?.totalElements)return null;
-  return <Panel><SectionTitle title="Email conversation" description={`${q.data?.totalElements||0} separate messages · Newest first · Outlook mailbox history`}><Button variant="secondary" icon={RefreshCw} onClick={q.reload} className="!py-1.5">Refresh</Button></SectionTitle><div className="space-y-2 p-2.5 sm:p-3">{rows.map((m,i)=><MailCard key={m.id} message={m} initialOpen={pager.page===0&&i===0}/>)}</div><Pagination pager={pager} pageInfo={q.data}/><p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Messages visible in the connected mailbox. Older replies are backfilled separately; they do not create duplicate follow-up tasks.</p></Panel>;
+  const threads=new Map();
+  for(const m of rows){const key=m.threadId||m.conversationId||m.id;if(!threads.has(key))threads.set(key,[]);threads.get(key).push(m);}
+  return <Panel><SectionTitle title="Email conversations" description={`${q.data?.totalElements||0} separate messages · Newest first · Outlook mailbox history`}><Button variant="secondary" icon={RefreshCw} onClick={q.reload} className="!py-1.5">Refresh</Button></SectionTitle><div className="space-y-2 p-2.5 sm:p-3">{[...threads].map(([id,items])=><details key={id} className="rounded-lg border border-slate-200 p-3">
+    <summary className="cursor-pointer text-sm font-semibold text-brand-800">{items[0].subject} · {items.length} on this page · {dateTime(items[0].occurredAt)}</summary>
+    <div className="mt-3 space-y-2">{items.map((m,i)=><MailCard key={m.id} message={m} initialOpen={i===0}/>)}</div>
+  </details>)}</div><Pagination pager={pager} pageInfo={q.data}/><p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Messages visible in the connected mailbox. Older replies are backfilled separately; they do not create duplicate follow-up tasks.</p></Panel>;
 }

@@ -20,7 +20,7 @@ export default function WhatsAppMediaPanel({ticketId,allowSend=false,active=true
  const q=useQuery(s=>api.get(path(ticketId),{signal:s}).then(r=>r.data),'wa-media:'+ticketId,read,12000);
  const routes=useQuery(s=>api.get('/inbox/tickets/'+ticketId+'/reply-targets',{signal:s}).then(r=>r.data),'wa-media-routes:'+ticketId,send,30000);
  const [target,setTarget]=useState(''),[file,setFile]=useState(null),[caption,setCaption]=useState('');const pending=useRef(null),input=useRef(null);const mutation=useMutation();
- const choices=(routes.data||[]).filter(r=>r.provider==='WHATSAPP_CLOUD'&&r.replyWindowOpen);
+ const choices=(routes.data||[]).filter(r=>r.provider==='WHATSAPP_CLOUD'&&!r.recipient?.startsWith('group:')&&r.replyWindowOpen);
  const selected=choices.find(r=>r.inboundEventId===target)||choices[0];
  function edit(){pending.current=null;mutation.clear();}
  async function submit(e){e.preventDefault();if(!selected||!file||file.size>16*1024*1024)return;const requestId=pending.current||newId();pending.current=requestId;const data=new FormData();data.append('requestId',requestId);data.append('inboundEventId',selected.inboundEventId);data.append('caption',caption);data.append('file',file);await mutation.run(()=>api.post(path(ticketId),data,{timeout:90000}).then(r=>r.data),()=>{setFile(null);setCaption('');if(input.current)input.current.value='';pending.current=null;q.reload();onAccepted?.();},'Attachment queued');}

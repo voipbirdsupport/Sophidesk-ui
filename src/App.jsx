@@ -20,6 +20,7 @@ import Users from './pages/Users';
 import Roles from './pages/Roles';
 import CatalogPage from './pages/CatalogPage';
 import Integrations from './pages/Integrations';
+import SupportGroups from './pages/SupportGroups';
 import WhatsAppBot from './pages/WhatsAppBot';
 import AuditLogs from './pages/AuditLogs';
 import Profile from './pages/Profile';
@@ -57,6 +58,7 @@ export default function App(){
         <Route path="departments" element={guard(<CatalogPage key="departments" kind="departments"/>,['DEPARTMENTS:READ'])}/>
         <Route path="integrations" element={guard(<Integrations/>,[],true)}/>
         <Route path="prompts" element={guard(<Prompts/>,[],true)}/>
+        <Route path="support-groups" element={guard(<SupportGroups/>,[],true)}/>
         <Route path="whatsapp-bot" element={guard(<WhatsAppBot/>,[],true)}/>
         <Route path="audit" element={guard(<AuditLogs/>,[],true)}/>
         <Route path="profile" element={<Profile/>}/>
