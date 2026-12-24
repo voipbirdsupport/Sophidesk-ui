@@ -58,8 +58,8 @@ function Session({ticket}){
       {start.error&&<ErrorState error={start.error}/>}
     </Panel>
     {room&&<Panel className="overflow-hidden">
-      <div ref={viewer} className="flex w-full flex-col bg-slate-950 fullscreen:h-full">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-white">
+      <div ref={viewer} className="flex h-[clamp(420px,calc(100dvh-10rem),1100px)] w-full flex-col bg-slate-950 fullscreen:h-[100dvh]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2 text-white">
           <span className="text-sm font-semibold">Live session</span>
           <div className="flex items-center gap-2">
             <Button variant="secondary" icon={Maximize} onClick={fullscreen}>Toggle fullscreen</Button>
@@ -67,7 +67,7 @@ function Session({ticket}){
           </div>
           {viewerError&&<p className="basis-full text-sm" role="status">{viewerError}</p>}
         </div>
-        <iframe title="Assist live screen" ref={frame} onLoad={()=>frame.current?.contentWindow?.postMessage('assist-check',new URL(room.viewer).origin)} className="block h-[calc(100dvh-12rem)] min-h-[360px] w-full flex-1 border-0" src={room.viewer} allowFullScreen referrerPolicy="no-referrer"/>
+        <iframe title="Assist live screen" ref={frame} onLoad={()=>frame.current?.contentWindow?.postMessage('assist-check',new URL(room.viewer).origin)} className="block min-h-0 w-full flex-1 border-0" src={room.viewer} allowFullScreen referrerPolicy="no-referrer"/>
       </div>
       {ready&&<div className="space-y-3 border-t p-4">
         <p className="text-sm font-semibold">Private invitation · One use · Expires in 10 minutes</p>
