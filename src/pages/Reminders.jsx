@@ -96,7 +96,11 @@ function ReminderEditor({date,user,admin,onClose,onDone}){
   return <RecordEditor title="Add reminder" description="Creates a follow-up task on an active ticket. Times are Gulf Standard Time."
     initial={{ticketId:'',title:'',at:date===current.slice(0,10)?current:date+'T09:00'}}
     saveLabel="Add reminder" message="Reminder added" onClose={onClose} onDone={onDone} disabled={!selected}
-    onSave={form=>tasks.create(form.ticketId,{title:form.title.trim(),assignedUserId:admin?(selected.assignedUserId||null):user.id,remindAt:utcInstant(form.at)})}
+    onSave={form=>{
+      const title=form.title.trim();
+      if(!title)throw new Error('Enter a reminder title.');
+      return tasks.create(form.ticketId,{title,assignedUserId:admin?(selected.assignedUserId||null):user.id,remindAt:utcInstant(form.at)});
+    }}
     render={(form,set)=><>
       <Field label="Active ticket" required><Select required placeholder={q.loading?'Loading tickets…':'Select a ticket'} value={form.ticketId}
         options={options.map(ticket=>({value:ticket.id,label:`${shortId(ticket.id)} · ${ticket.subject}`}))}
@@ -107,7 +111,7 @@ function ReminderEditor({date,user,admin,onClose,onDone}){
       </div>}
       {q.error&&<ErrorState error={q.error} onRetry={q.reload}/>}
       {!q.loading&&!q.error&&!rows.length&&<p className="text-sm text-slate-500">No active tickets are available for reminders.</p>}
-      <Field label="Reminder title" required><Input required maxLength={250} pattern=".*\\S.*" value={form.title} onChange={e=>set('title',e.target.value)}/></Field>
+      <Field label="Reminder title" required><Input required maxLength={250} value={form.title} onChange={e=>set('title',e.target.value)}/></Field>
       <Field label="Remind at (GST)" required><Input required type="datetime-local" value={form.at} onChange={e=>set('at',e.target.value)}/></Field>
     </>}/>;
 }
