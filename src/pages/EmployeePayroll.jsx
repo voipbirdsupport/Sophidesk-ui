@@ -8,7 +8,7 @@ import {get,post} from '../services/helpers';
 import DataTable from '../reusable/DataTable';
 import RecordEditor from '../reusable/RecordEditor';
 import {Button,ErrorState,Field,IconButton,Input,PageHeader,Panel,QueryState,Select,Textarea,inputClass} from '../reusable/UI';
-import {dubaiInput} from '../utils/format';
+import {calendarDate,dubaiInput} from '../utils/format';
 
 const path='/employee-payroll';
 const today=()=>dubaiInput(Date.now()).slice(0,10);
@@ -21,49 +21,48 @@ const leaveKinds={ANNUAL:'Annual leave',SICK:'Sick leave',UNPAID:'Unpaid leave',
 const leaveTones={PENDING:'bg-amber-50 text-amber-800',APPROVED:'bg-emerald-50 text-emerald-800',REJECTED:'bg-red-50 text-red-800'};
 const leaveColumns=[
   {key:'kind',label:'Leave type',render:row=>leaveKinds[row.kind]},
-  {key:'startsOn',label:'From'},
-  {key:'endsOn',label:'To'},
+  {key:'startsOn',label:'From',render:row=>calendarDate(row.startsOn)},
+  {key:'endsOn',label:'To',render:row=>calendarDate(row.endsOn)},
   {key:'note',label:'Reason',cellClass:'max-w-xs',render:row=>row.note||'—'},
   {key:'status',label:'Status',render:row=><span className={`rounded-full px-2 py-1 text-xs font-semibold ${leaveTones[row.status]}`}>
     {row.status[0]+row.status.slice(1).toLowerCase()}
   </span>},
 ];
-const colors=['#123667','#158078','#3b63b5','#a15d16','#7161a8','#4a7282','#a14465','#566622','#35498b','#16679b','#875427','#5b4a95'];
-
 function Earnings({rows}){
-  const groups=new Map();
-  for(const row of rows){
-    if(!groups.has(row.currency))groups.set(row.currency,[]);
-    groups.get(row.currency).push(row);
-  }
+  const [selected,setSelected]=useState('');
+  const payment=rows.find(row=>row.period===selected)||rows[0];
+  const earned=Number(payment?.amount||0);
+  const deduction=payment?.deduction==null?null:Number(payment.deduction);
+  const total=earned+(deduction||0);
+  const share=total?earned/total*100:0;
   return <Panel className="space-y-4 p-4 sm:p-5">
-    <h2 className="font-semibold">My earnings by month</h2>
-    {!rows.length&&<p className="text-sm text-slate-500">Your recorded salary payments will appear here.</p>}
-    {[...groups].map(([currency,payments])=>{
-      const total=payments.reduce((sum,row)=>sum+Number(row.amount),0);
-      let percent=0;
-      const segments=payments.map((row,index)=>{
-        const start=percent;
-        percent+=total?Number(row.amount)/total*100:0;
-        return `${colors[index%colors.length]} ${start}% ${percent}%`;
-      });
-      return <div key={currency} className="grid gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-start">
-        <div className="mx-auto aspect-square w-32 shrink-0 rounded-full sm:w-40" aria-hidden="true"
-          style={{background:total?`conic-gradient(${segments.join(',')})`:'#e2e8f0'}}/>
-        <div>
-          <p className="mb-2 text-sm font-semibold">Total received {money(total,currency)}</p>
-          <ul className="divide-y divide-slate-100">
-            {payments.map((row,index)=><li key={row.period} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
-              <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:colors[index%colors.length]}}/>
-                {monthName(row.period)}
-              </span>
-              <span className="tabular-nums">{money(row.amount,currency)}</span>
-              <span className="text-xs text-slate-500">Paid {row.paidOn}</span>
-            </li>)}
-          </ul>
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <h2 className="font-semibold">My earnings by month</h2>
+      {payment&&<Field label="Earnings month">
+        <Select value={payment.period} onChange={event=>setSelected(event.target.value)}
+          options={rows.map(row=>({value:row.period,label:monthName(row.period)}))}/>
+      </Field>}
+    </div>
+    {!payment&&<p className="text-sm text-slate-500">Your recorded salary payments will appear here.</p>}
+    {payment&&<div className="grid items-center gap-5 rounded-xl border border-slate-200 p-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+      <div role="img" aria-label={`Earnings ${money(earned,payment.currency)}, deductions ${deduction==null?'unavailable':money(deduction,payment.currency)}`}
+        className="mx-auto aspect-square w-32 rounded-full sm:w-40"
+        style={{background:total?`conic-gradient(#047857 0% ${share}%, #b91c1c ${share}% 100%)`:'#e2e8f0'}}/>
+      <dl className="space-y-3 text-sm">
+        <div className="flex flex-wrap justify-between gap-2">
+          <dt className="font-semibold text-emerald-700">Earnings paid</dt>
+          <dd className="font-semibold tabular-nums">{money(earned,payment.currency)}</dd>
         </div>
-      </div>;
-    })}
+        <div className="flex flex-wrap justify-between gap-2">
+          <dt className="font-semibold text-red-700">Deductions</dt>
+          <dd className="font-semibold tabular-nums">{deduction==null?'Unavailable':money(deduction,payment.currency)}</dd>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-3">
+          <dt>Paid on</dt><dd>{calendarDate(payment.paidOn)}</dd>
+        </div>
+        {deduction==null&&<p className="text-xs text-slate-500">This payment has no saved base salary for comparison.</p>}
+      </dl>
+    </div>}
   </Panel>;
 }
 
@@ -114,7 +113,7 @@ function MyWorkspace({view}){
   </QueryState>;
 }
 
-function LeaveApprovals({query,onReview}){
+function LeaveApprovals({query,onReview,canReview}){
   const mutation=useMutation();
   const table=useTableRows(query.data||[],leaveSearch);
   function review(row,approved){
@@ -127,12 +126,14 @@ function LeaveApprovals({query,onReview}){
     <DataTable query={query} rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} columns={[{key:'name',label:'Employee'},...leaveColumns]}
       toolbar={<TableSearch table={table} placeholder="Search leave requests"/>}
       emptyTitle="No leave requests" emptyDetail="Employee requests will appear here."
-      actions={row=>row.status==='PENDING'&&<>
-        <Button aria-label="Approve leave" title="Approve leave" icon={Check} variant="secondary"
-          className="!border-emerald-300 !bg-emerald-50 !px-2 !text-emerald-800" disabled={mutation.busy} onClick={()=>review(row,true)}/>
-        <Button aria-label="Reject leave" title="Reject leave" icon={X} variant="secondary"
-          className="!border-red-300 !bg-red-50 !px-2 !text-red-800" disabled={mutation.busy} onClick={()=>review(row,false)}/>
-      </>}/>
+      actions={canReview?row=>row.status==='PENDING'&&<div className="flex flex-wrap justify-end gap-1.5">
+        <Button icon={Check} aria-label="Approve leave" variant="secondary"
+          className="!border-emerald-700 !bg-emerald-700 !px-2.5 !py-1.5 !text-xs !text-white hover:!bg-emerald-800"
+          disabled={mutation.busy} onClick={()=>review(row,true)}>Approve</Button>
+        <Button icon={X} aria-label="Reject leave" variant="secondary"
+          className="!border-red-300 !px-2.5 !py-1.5 !text-xs !text-red-800 hover:!bg-red-50"
+          disabled={mutation.busy} onClick={()=>review(row,false)}>Reject</Button>
+      </div>:undefined}/>
   </div>;
 }
 
@@ -141,7 +142,7 @@ const payColumns=[
   {key:'baseSalary',label:'Current base',render:row=>money(row.baseSalary,row.baseCurrency||row.currency)},
   {key:'approvedDays',label:'Approved leave days'},
   {key:'unpaidDays',label:'Unpaid leave days'},
-  {key:'paidOn',label:'Paid on',render:row=>row.paidOn||'—'},
+  {key:'paidOn',label:'Paid on',render:row=>calendarDate(row.paidOn)},
   {key:'status',label:'Status',render:row=>row.paidOn?'Paid':row.amount!=null?'Draft':'Pending'},
 ];
 
@@ -252,16 +253,18 @@ const headings={
 };
 
 export default function EmployeePayroll({view}){
-  const {admin,user}=useAuth();
+  const {admin,user,can}=useAuth();
+  const canReadLeave=can('LEAVE_REVIEW:READ');
+  const canReview=can('LEAVE_REVIEW:READ','LEAVE_REVIEW:UPDATE');
   const current=view||(admin?'pay':'myLeave');
   const [month,setMonth]=useState(()=>today().slice(0,7));
   const payroll=useQuery(signal=>get(`${path}/run`,{month},signal),`payroll:${user.id}:${month}`,admin&&current==='pay');
-  const leave=useQuery(signal=>get(`${path}/leave`,undefined,signal),`payroll-leave:${user.id}`,admin&&current==='leave',30000);
+  const leave=useQuery(signal=>get(`${path}/leave`,undefined,signal),`payroll-leave:${user.id}`,canReadLeave&&current==='leave',30000);
   const [title,description]=headings[current];
   return <div className="space-y-4">
     <PageHeader title={title} description={description}/>
     {admin&&current==='pay'&&<PayRun key={month} query={payroll} month={month} setMonth={setMonth}/>}
-    {admin&&current==='leave'&&<LeaveApprovals query={leave} onReview={leave.reload}/>}
+    {canReadLeave&&current==='leave'&&<LeaveApprovals query={leave} onReview={leave.reload} canReview={canReview}/>}
     {(current==='myPayroll'||current==='myLeave')&&<MyWorkspace key={current} view={current}/>}
   </div>;
 }
