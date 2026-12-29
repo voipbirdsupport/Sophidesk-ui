@@ -10,6 +10,11 @@ import Inbox from './pages/Inbox';
 import Tickets from './pages/Tickets';
 import TicketDetail from './pages/TicketDetail';
 import Reminders from './pages/Reminders';
+import Todos from './pages/Todos';
+import Employees from './pages/Employees';
+import Attendance from './pages/Attendance';
+import WorkspaceModules from './pages/WorkspaceModules';
+import {FeatureGate,WorkspaceFeaturesProvider} from './features/WorkspaceFeatures';
 import SalesSettings from './pages/sales/SalesSettings';
 import Inventory from './pages/sales/Inventory';
 import Customers from './pages/sales/Customers';
@@ -39,21 +44,25 @@ export default function App(){
   return <div className={darkMode?'theme-dark':''}><ErrorBoundary key={accessKey}><Routes>
     <Route path="/login" element={<Login/>}/>
     <Route element={<ProtectedRoute/>}>
-      <Route element={<Layout key={sessionId} darkMode={darkMode} toggleDarkMode={toggleDarkMode}/>}>
+      <Route element={<WorkspaceFeaturesProvider key={sessionId}><Layout darkMode={darkMode} toggleDarkMode={toggleDarkMode}/></WorkspaceFeaturesProvider>}>
         <Route index element={<Dashboard/>}/>
         <Route path="inbox" element={guard(<Inbox/>,['INBOX:READ','TICKETS:READ'])}/>
         <Route path="contacts" element={guard(<ContactLookup/>,['INBOX:READ','TICKETS:READ'])}/>
         <Route path="tickets" element={guard(<Tickets/>,['TICKETS:READ'])}/>
         <Route path="tickets/:id" element={guard(<TicketDetail/>,['TICKETS:READ'])}/>
         <Route path="reminders" element={guard(<Reminders/>,['TICKETS:READ','TASKS:READ'])}/>
+        <Route path="todos" element={<Todos/>}/>
+        <Route path="employees" element={guard(<FeatureGate code="EMPLOYEES"><Employees/></FeatureGate>,[],true)}/>
+        <Route path="attendance" element={<FeatureGate code="ATTENDANCE"><Attendance/></FeatureGate>}/>
+        <Route path="workspace-modules" element={guard(<WorkspaceModules/>,[],true)}/>
         <Route path="assist" element={guard(<Assist/>,['TICKETS:READ'])}/>
         <Route path="reports" element={guard(<Reports/>,['AGENT_PERFORMANCE:READ'])}/>
-        <Route path="sales/settings" element={guard(<SalesSettings/>,[],true)}/>
-        <Route path="sales/inventory" element={guard(<Inventory/>,['INVENTORY:READ'])}/>
-        <Route path="sales/customers" element={guard(<Customers/>,['SALES_DOCUMENTS:READ'])}/>
-        <Route path="sales/estimates" element={guard(<Estimates/>,['SALES_DOCUMENTS:READ'])}/>
-        <Route path="sales/invoices" element={guard(<Invoices/>,['SALES_DOCUMENTS:READ'])}/>
-        <Route path="sales-pipeline" element={guard(<SalesPipeline/>,['SALES_PIPELINE:READ'])}/>
+        <Route path="sales/settings" element={guard(<FeatureGate code="SALES"><SalesSettings/></FeatureGate>,[],true)}/>
+        <Route path="sales/inventory" element={guard(<FeatureGate code="SALES"><Inventory/></FeatureGate>,['INVENTORY:READ'])}/>
+        <Route path="sales/customers" element={guard(<FeatureGate code="SALES"><Customers/></FeatureGate>,['SALES_DOCUMENTS:READ'])}/>
+        <Route path="sales/estimates" element={guard(<FeatureGate code="SALES"><Estimates/></FeatureGate>,['SALES_DOCUMENTS:READ'])}/>
+        <Route path="sales/invoices" element={guard(<FeatureGate code="SALES"><Invoices/></FeatureGate>,['SALES_DOCUMENTS:READ'])}/>
+        <Route path="sales-pipeline" element={guard(<FeatureGate code="SALES"><SalesPipeline/></FeatureGate>,['SALES_PIPELINE:READ'])}/>
         <Route path="users" element={guard(<Users/>,['USERS:READ'])}/>
         <Route path="roles" element={guard(<Roles/>,['ROLES:READ'])}/>
         <Route path="modules" element={guard(<CatalogPage key="modules" kind="modules"/>,['MODULES:READ'])}/>
