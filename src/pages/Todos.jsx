@@ -1,11 +1,13 @@
 import {useState} from 'react';
-import {Check,Plus,RefreshCw,RotateCcw,Users} from 'lucide-react';
+import {useSearchParams} from 'react-router-dom';
+import {Check,Pencil,Plus,Trash2,RefreshCw,RotateCcw,Users} from 'lucide-react';
 import {useAuth} from '../auth/AuthProvider';
 import {usePage,useQuery} from '../hooks/useQuery';
 import {useMutation} from '../hooks/useMutation';
-import {get,post,put,patch} from '../services/helpers';
+import {del,get,post,put,patch} from '../services/helpers';
 import {Button,ErrorState,Field,IconButton,Input,PageHeader,Textarea} from '../reusable/UI';
 import DataTable from '../reusable/DataTable';
+import {ConfirmModal} from '../reusable/Modal';
 import RecordEditor from '../reusable/RecordEditor';
 
 function PeoplePicker({users,value,onChange}){
@@ -25,24 +27,26 @@ function PeoplePicker({users,value,onChange}){
   </div>;
 }
 
-function TodoEditor({row,onClose,onDone}){
+function TodoEditor({row,edit,onClose,onDone}){
+  const assignOnly=!!row&&!edit;
   const users=useQuery(signal=>get('/todos/users',undefined,signal),'todo-users');
   const options=users.data||[];
   const active=new Set(options.map(user=>user.id));
   return <RecordEditor
-    title={row?'Update assignees':'Create to-do'}
-    description="Only you and the people assigned can see this to-do. Leave it unassigned for a personal task."
-    initial={{title:'',notes:'',dueOn:'',assigneeIds:(row?.assignees||[]).map(a=>a.id)}}
-    saveLabel={row?'Save assignees':'Create to-do'} message={row?'Assignees updated':'To-do created'}
+    title={assignOnly?'Update assignees':row?'Edit to-do':'Create to-do'}
+    description="Only the creator, assigned users, and Super Admins can see this to-do."
+    initial={{title:row?.title||'',notes:row?.notes||'',dueOn:row?.dueOn||'',assigneeIds:(row?.assignees||[]).map(a=>a.id)}}
+    saveLabel={assignOnly?'Save assignees':row?'Save changes':'Create to-do'} message={assignOnly?'Assignees updated':row?'To-do updated':'To-do created'}
     onClose={onClose} onDone={onDone} disabled={!users.data}
     onSave={form=>{
-      if(row)return put(`/todos/${row.id}/assignees`,{assigneeIds:form.assigneeIds.filter(id=>active.has(id))});
+      if(assignOnly)return put(`/todos/${row.id}/assignees`,{assigneeIds:form.assigneeIds.filter(id=>active.has(id))});
       const title=form.title.trim();
       if(!title)throw new Error('Enter a title.');
-      return post('/todos',{...form,title,notes:form.notes.trim()||null,dueOn:form.dueOn||null});
+      const body={...form,title,notes:form.notes.trim()||null,dueOn:form.dueOn||null};
+      return row?put(`/todos/${row.id}`,body):post('/todos',body);
     }}
     render={(form,set)=><>
-      {!row&&<>
+      {!assignOnly&&<>
         <Field label="Title" required><Input required maxLength={250} value={form.title} onChange={e=>set('title',e.target.value)}/></Field>
         <Field label="Notes"><Textarea rows={3} maxLength={4000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field>
         <Field label="Due date"><Input type="date" value={form.dueOn} onChange={e=>set('dueOn',e.target.value)}/></Field>
@@ -54,15 +58,26 @@ function TodoEditor({row,onClose,onDone}){
 }
 
 export default function Todos(){
-  const {user}=useAuth();
-  const [completed,setCompleted]=useState(false);
+  const {user,admin}=useAuth();
+  const [params,setParams]=useSearchParams();
+  const completed=params.get('completed')==='true';
   const pager=usePage();
+  const [pageView,setPageView]=useState(completed);
+  if(pageView!==completed){
+    setPageView(completed);
+    pager.reset();
+  }
   const {page,size,setPage}=pager;
   const [editor,setEditor]=useState(null);
+  const [removing,setRemoving]=useState(null);
+  const deletion=useMutation();
   const mutation=useMutation();
   const query=useQuery(signal=>get('/todos',{completed,page,size},signal),`todos:${user.id}:${completed}:${page}:${size}`);
   const rows=query.data?.content||[];
-  function switchList(value){setCompleted(value);setPage(0);}
+  function switchList(value){
+    setParams(value?{completed:'true'}:{});
+    setPage(0);
+  }
   function toggle(row){
     mutation.run(()=>patch(`/todos/${row.id}/completion`,{completed:!row.completed}),()=>{
       if(rows.length===1&&page>0)setPage(page-1);
@@ -94,14 +109,25 @@ export default function Todos(){
         </div>:<span>Personal</span>},
       ]}
       actions={row=><>
-        {row.creatorId===user.id&&<IconButton icon={Users} title="Assign users" onClick={()=>setEditor({row})}/>}
+        {admin&&<>
+          <IconButton icon={Pencil} title="Edit to-do" onClick={()=>setEditor({row,edit:true})}/>
+          <IconButton icon={Trash2} title="Delete to-do" onClick={()=>{deletion.clear();setRemoving(row);}}/>
+        </>}
+        {!admin&&row.creatorId===user.id&&<IconButton icon={Users} title="Assign users" onClick={()=>setEditor({row})}/>}
         <IconButton icon={row.completed?RotateCcw:Check} title={row.completed?'Reopen':'Complete'}
           disabled={mutation.busy} onClick={()=>toggle(row)}/>
       </>}
     />
-    {editor&&<TodoEditor row={editor.row} onClose={()=>setEditor(null)} onDone={()=>{
+    {editor&&<TodoEditor row={editor.row} edit={editor.edit} onClose={()=>setEditor(null)} onDone={()=>{
       if(!editor.row)switchList(false);
       query.reload();
     }}/>}
+    {removing&&<ConfirmModal title="Delete to-do?" detail={removing.title} confirmText="Delete"
+      busy={deletion.busy} error={deletion.error} onClose={()=>setRemoving(null)}
+      onConfirm={()=>deletion.run(()=>del(`/todos/${removing.id}`),()=>{
+        setRemoving(null);
+        if(rows.length===1&&page>0)setPage(page-1);
+        else query.reload();
+      },'To-do deleted')}/>}
   </div>;
 }
