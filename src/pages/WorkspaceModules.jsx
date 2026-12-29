@@ -16,7 +16,7 @@ export default function WorkspaceModules(){
           return <Panel key={code} className="flex items-center justify-between gap-4 p-4">
             <div><h2 className="font-semibold">{name}</h2><p className="text-sm text-slate-500">{enabled?'Enabled':'Disabled'}</p></div>
             <Button variant={enabled?'secondary':'primary'} disabled={mutation.busy||query.loading}
-              onClick={()=>mutation.run(()=>api.put(`/workspace-features/${code}`,null,{params:{enabled:!enabled}}),query.reload,'Module updated')}>
+              onClick={()=>mutation.run(()=>api.put(`/workspace-features/${code}`,null,{params:{enabled:!enabled}}),()=>query.updateData(data=>({...data,[code]:!enabled})),'Module updated')}>
               {enabled?'Disable':'Enable'}
             </Button>
           </Panel>;

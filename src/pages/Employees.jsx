@@ -1,20 +1,76 @@
-import {useState} from 'react';
-import {FileText,Pencil,Plus} from 'lucide-react';
+import {useId,useState} from 'react';
+import {ChevronDown,FileText,Pencil,Plus} from 'lucide-react';
 import api from '../services/apiClient';
 import {get,post,put} from '../services/helpers';
+import {useDepartments} from '../hooks/useDirectory';
 import {useQuery} from '../hooks/useQuery';
 import {useMutation} from '../hooks/useMutation';
-import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState,Select,Textarea} from '../reusable/UI';
+import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState,Select,Textarea,inputClass} from '../reusable/UI';
 import RecordEditor from '../reusable/RecordEditor';
 import Modal from '../reusable/Modal';
 import {dubaiInput} from '../utils/format';
 
 const profileFields=[
-  ['name','Full name',150],['email','Email',254,'email'],['phone','Phone',60,'tel'],
-  ['department','Department',120],['jobTitle','Job title',120]
+  ['name','Full name',150],['email','Email',254,'email'],['phone','Phone',60,'tel']
 ];
 const blank={name:'',email:'',phone:'',department:'',jobTitle:'',joinedOn:dubaiInput(Date.now()).slice(0,10),
   exitedOn:'',userId:'',notes:'',salary:'',currency:'AED'};
+
+function DepartmentPicker({value,onChange}){
+  const departments=useDepartments();
+  const listId=useId();
+  const [open,setOpen]=useState(false);
+  const [search,setSearch]=useState('');
+  const [active,setActive]=useState(-1);
+  const names=[...new Set(departments.options.map(option=>option.label))];
+  if(value&&!names.includes(value))names.unshift(value);
+  const matches=names.filter(name=>name.toLowerCase().includes(search.trim().toLowerCase()));
+  const choices=search.trim()?matches:['',...matches];
+  const visible=open&&!departments.loading&&!departments.error;
+  function pick(name){
+    onChange(name);
+    setOpen(false);
+  }
+  return <div className="relative min-w-0">
+    <Field label="Department">
+      <Input role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded={visible}
+        aria-controls={visible?listId:undefined}
+        aria-activedescendant={visible&&active>=0?listId+'-'+active:undefined}
+        className={`${inputClass} pr-9`} placeholder={departments.loading?'Loading departments…':'Search departments'}
+        disabled={departments.loading||!!departments.error} value={visible?search:value}
+        onFocus={()=>{setSearch('');setActive(-1);setOpen(true);}}
+        onClick={()=>{if(!open){setSearch('');setActive(-1);setOpen(true);}}}
+        onBlur={()=>setOpen(false)}
+        onChange={event=>{setSearch(event.target.value);setActive(-1);setOpen(true);}}
+        onKeyDown={event=>{
+          if(event.key==='Escape'&&visible){
+            event.preventDefault();
+            setOpen(false);
+          }
+          if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+            event.preventDefault();
+            if(!visible){setSearch('');setOpen(true);setActive(0);}
+            else if(choices.length)setActive(event.key==='ArrowDown'?Math.min(active+1,choices.length-1):Math.max(active-1,0));
+          }
+          if(event.key==='Enter'&&visible){
+            event.preventDefault();
+            if(active>=0&&active<choices.length)pick(choices[active]);
+            else if(search.trim()&&choices.length===1)pick(choices[0]);
+          }
+        }}/>
+    </Field>
+    <ChevronDown size={16} className="pointer-events-none absolute right-3 top-9 text-slate-400"/>
+    {visible&&<div id={listId} role="listbox" aria-label="Departments"
+      className="absolute z-30 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-200 bg-white p-1 shadow-float">
+      {choices.map((name,index)=><button key={name} id={listId+'-'+index} role="option" tabIndex={-1} type="button"
+        aria-selected={name===value} ref={node=>{if(node&&active===index)node.scrollIntoView({block:'nearest'});}}
+        className={`block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-brand-50 ${active===index?'bg-brand-50':''}`}
+        onMouseDown={event=>event.preventDefault()} onClick={()=>pick(name)}>{name||'No department'}</button>)}
+      {!matches.length&&<p className="px-3 py-2 text-sm text-slate-500">No matching departments.</p>}
+    </div>}
+    {departments.error&&<ErrorState error={departments.error} onRetry={departments.reload}/>}
+  </div>;
+}
 
 function EmployeeEditor({row,close,saved}){
   const users=useQuery(signal=>get('/employees/users',undefined,signal),'employee-user-options');
@@ -30,9 +86,11 @@ function EmployeeEditor({row,close,saved}){
     }}
     render={(form,set)=><>
       <div className="grid gap-3 sm:grid-cols-2">
-        {profileFields.map(([key,label,maxLength,type='text'])=><Field key={key} label={label} required={key==='name'}>
+        {profileFields.map(([key,label,maxLength,type='text'])=><Field key={key} key={key} label={label} required={key==='name'}>
           <Input type={type} maxLength={maxLength} required={key==='name'} value={form[key]} onChange={e=>set(key,e.target.value)}/>
         </Field>)}
+        <DepartmentPicker value={form.department} onChange={name=>set('department',name)}/>
+        <Field label="Job title"><Input maxLength={120} value={form.jobTitle} onChange={e=>set('jobTitle',e.target.value)}/></Field>
         <Field label="Sophidesk account" hint="Link an active user to give them self-service attendance.">
           <Select options={options} disabled={users.loading||!!users.error} placeholder="No linked account" value={form.userId} onChange={e=>set('userId',e.target.value)}/>
         </Field>
