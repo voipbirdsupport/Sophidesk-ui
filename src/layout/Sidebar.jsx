@@ -4,9 +4,11 @@ import {X,ChevronDown,BriefcaseBusiness,Settings} from 'lucide-react';
 import {useAuth} from '../auth/AuthProvider';
 import {routeAllowed} from '../utils/permissions';
 import {navGroups} from '../utils/navigation';
+import {useWorkspaceFeatures} from '../features/WorkspaceFeatures';
 
 export default function Sidebar({collapsed,mobileOpen,close}) {
   const {user}=useAuth();
+  const features=useWorkspaceFeatures().data;
   const {pathname}=useLocation();
   const current=navGroups.find(g=>g.items.some(item=>item.path===pathname||pathname.startsWith(item.path+'/')))?.name;
   const [expanded,setExpanded]=useState(current);
@@ -31,7 +33,7 @@ export default function Sidebar({collapsed,mobileOpen,close}) {
       </div>
       <nav className="min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-2 py-4">
         {navGroups.map(group=>{
-          const items=group.items.filter(item=>routeAllowed(user,item));
+          const items=group.items.filter(item=>routeAllowed(user,item)&&(!(item.feature||group.feature)||features?.[item.feature||group.feature]===true));
           if(!items.length) return null;
           const props={items,collapsed,close};
           if(group.name==='Sales'||(short&&group.name==='Administration')){
