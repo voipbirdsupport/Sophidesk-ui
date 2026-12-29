@@ -11,3 +11,8 @@ export const todoNotifications={
   read:id=>post(`${todoPath}/${id}/read`),
   readAll:()=>post(`${todoPath}/read-all`),
 };
+
+export async function pendingLeaveAlerts(signal){
+  try{return await get('/employee-payroll/leave/alerts',undefined,signal);}
+  catch(error){if(error.response?.status===404)return {items:[],pendingCount:0};throw error;}
+}
