@@ -55,6 +55,10 @@ export default function App(){
         <Route path="todos" element={<Todos/>}/>
         <Route path="employees" element={guard(<FeatureGate code="EMPLOYEES"><Employees/></FeatureGate>,[],true)}/>
         <Route path="leave-payroll" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll/></FeatureGate>}/>
+        <Route path="payroll" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="pay"/></FeatureGate>,[],true)}/>
+        <Route path="leave" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="leave"/></FeatureGate>,[],true)}/>
+        <Route path="my-payroll" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll view="myPayroll"/></FeatureGate>}/>
+        <Route path="my-leave" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll view="myLeave"/></FeatureGate>}/>
         <Route path="attendance" element={<FeatureGate code="ATTENDANCE"><Attendance/></FeatureGate>}/>
         <Route path="workspace-modules" element={guard(<WorkspaceModules/>,[],true)}/>
         <Route path="assist" element={guard(<Assist/>,['TICKETS:READ'])}/>
