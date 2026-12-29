@@ -4,6 +4,7 @@ import api from '../services/apiClient';
 import {del,get,post,put} from '../services/helpers';
 import {useDepartments} from '../hooks/useDirectory';
 import {useQuery} from '../hooks/useQuery';
+import {useTableRows} from '../hooks/useTableRows';
 import {useMutation} from '../hooks/useMutation';
 import {Button,ErrorState,Field,IconButton,Input,PageHeader,QueryState,Select,Textarea,inputClass} from '../reusable/UI';
 import RecordEditor from '../reusable/RecordEditor';
@@ -275,15 +276,15 @@ export default function Employees(){
   const deletion=useMutation();
   const [docs,setDocs]=useState(null);
   const [salary,setSalary]=useState(null);
-  const [search,setSearch]=useState('');
-  const rows=(query.data||[]).filter(e=>[e.details.name,e.details.department,e.details.jobTitle].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const table=useTableRows(query.data||[],({details})=>
+    [details.name,details.department,details.jobTitle,details.email].join(' '));
   return <div className="space-y-4">
     <PageHeader title="Employee Management" description="Employee records, payroll details and documents">
       <Button icon={Plus} onClick={()=>setEditor({})}>Add employee</Button>
     </PageHeader>
-    <DataTable query={query} rows={rows} emptyTitle="No matching employees" emptyDetail="Add an employee or change the search."
+    <DataTable query={query} rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} emptyTitle="No matching employees" emptyDetail="Add an employee or change the search."
       toolbar={<div className="w-full sm:max-w-sm"><Input aria-label="Search employees" placeholder="Search employees"
-        value={search} onChange={event=>setSearch(event.target.value)}/></div>}
+        value={table.search} onChange={event=>table.setSearch(event.target.value)}/></div>}
       columns={[
         {key:'name',label:'Employee',render:({details})=><strong>{details.name}</strong>},
         {key:'department',label:'Department',render:({details})=>details.department||'—'},

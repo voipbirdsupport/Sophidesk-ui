@@ -2,8 +2,9 @@ import {useState} from 'react';
 import {Check,Plus,X} from 'lucide-react';
 import {useAuth} from '../auth/AuthProvider';
 import {useMutation} from '../hooks/useMutation';
+import {useTableRows} from '../hooks/useTableRows';
 import {useQuery} from '../hooks/useQuery';
-import {get,post,put} from '../services/helpers';
+import {get,post} from '../services/helpers';
 import DataTable from '../reusable/DataTable';
 import RecordEditor from '../reusable/RecordEditor';
 import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState,Select,Textarea} from '../reusable/UI';
@@ -22,7 +23,7 @@ const leaveColumns=[
   {key:'kind',label:'Leave type',render:row=>leaveKinds[row.kind]},
   {key:'startsOn',label:'From'},
   {key:'endsOn',label:'To'},
-  {key:'note',label:'Note',cellClass:'max-w-xs',render:row=>row.note||'—'},
+  {key:'note',label:'Reason',cellClass:'max-w-xs',render:row=>row.note||'—'},
   {key:'status',label:'Status',render:row=><span className={`rounded-full px-2 py-1 text-xs font-semibold ${leaveTones[row.status]}`}>
     {row.status[0]+row.status.slice(1).toLowerCase()}
   </span>},
@@ -81,23 +82,33 @@ function LeaveEditor({close,saved}){
         <Field label="To" required><Input type="date" required min={form.startsOn} value={form.endsOn}
           onChange={event=>set('endsOn',event.target.value)}/></Field>
       </div>
-      <Field label="Note"><Textarea rows={3} maxLength={500} value={form.note} onChange={event=>set('note',event.target.value)}/></Field>
+      <Field label="Reason" required><Textarea required rows={3} maxLength={500} value={form.note} onChange={event=>set('note',event.target.value)}/></Field>
     </>}/>;
 }
 
-function MyWorkspace(){
+function TableSearch({table,placeholder}){
+  return <div className="w-full sm:max-w-xs">
+    <Input type="search" aria-label={placeholder} placeholder={placeholder}
+      value={table.search} onChange={event=>table.setSearch(event.target.value)}/>
+  </div>;
+}
+
+const leaveSearch=row=>[row.name,leaveKinds[row.kind],row.status,row.note,row.startsOn,row.endsOn].join(' ');
+
+function MyWorkspace({view}){
   const {user}=useAuth();
   const query=useQuery(signal=>get(`${path}/me`,undefined,signal),`payroll-self:${user.id}`,true,30000);
   const [open,setOpen]=useState(false);
+  const table=useTableRows(query.data?.leave||[],leaveSearch);
   return <QueryState query={query}>
     {query.data?.linked?<div className="space-y-4">
-      <DataTable rows={query.data.leave} columns={leaveColumns}
+      {view==='myLeave'&&<DataTable rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} columns={leaveColumns}
         toolbar={<div className="flex w-full flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold">My leave requests</h2>
+          <TableSearch table={table} placeholder="Search my leave requests"/>
           <Button icon={Plus} onClick={()=>setOpen(true)}>Request leave</Button>
         </div>}
-        emptyTitle="No leave requests" emptyDetail="Your requests and approval status will appear here."/>
-      <Earnings rows={query.data.earnings}/>
+        emptyTitle="No leave requests" emptyDetail="Your requests and approval status will appear here."/>}
+      {view==='myPayroll'&&<Earnings rows={query.data.earnings}/>}
     </div>:<Panel className="p-4 text-sm text-slate-600">Ask a Super Admin to link your employee record.</Panel>}
     {open&&<LeaveEditor close={()=>setOpen(false)} saved={query.reload}/>}
   </QueryState>;
@@ -105,6 +116,7 @@ function MyWorkspace(){
 
 function LeaveApprovals({query,onReview}){
   const mutation=useMutation();
+  const table=useTableRows(query.data||[],leaveSearch);
   function review(row,approved){
     mutation.run(()=>post(`${path}/leave/${row.id}/review`,{approved}),()=>{
       onReview();
@@ -112,8 +124,8 @@ function LeaveApprovals({query,onReview}){
   }
   return <div className="space-y-3">
     {mutation.error&&<ErrorState error={mutation.error} onRetry={query.reload}/>}
-    <DataTable query={query} rows={query.data||[]} columns={[{key:'name',label:'Employee'},...leaveColumns]}
-      toolbar={<h2 className="font-semibold">Leave approvals</h2>}
+    <DataTable query={query} rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} columns={[{key:'name',label:'Employee'},...leaveColumns]}
+      toolbar={<TableSearch table={table} placeholder="Search leave requests"/>}
       emptyTitle="No leave requests" emptyDetail="Employee requests will appear here."
       actions={row=>row.status==='PENDING'&&<>
         <Button aria-label="Approve leave" title="Approve leave" icon={Check} variant="secondary"
@@ -124,77 +136,116 @@ function LeaveApprovals({query,onReview}){
   </div>;
 }
 
-function PayEditor({row,month,close,saved}){
-  return <RecordEditor title={`Payroll · ${row.name}`} description={`${monthName(month)} · ${row.approvedDays} approved leave days, including ${row.unpaidDays} unpaid days.`}
-    initial={{amount:row.amount??row.baseSalary??'',paidOn:''}} onClose={close} onDone={saved}
-    saveLabel="Save payroll" message="Payroll saved"
-    onSave={form=>put(`${path}/run/${row.id}?month=${month}`,
-      {amount:form.amount,paidOn:form.paidOn||null,version:row.version})}
-    render={(form,set)=><>
-      <Field label={`Monthly pay (${row.currency})`} required>
-        <Input type="number" min="0" max="99999999999999.99" step="0.01" required value={form.amount}
-          onChange={event=>set('amount',event.target.value)}/>
-      </Field>
-      <Field label="Paid on" hint="Enter the date you actually paid the employee, or leave it blank to save a draft.">
-        <Input type="date" max={today()} value={form.paidOn} onChange={event=>set('paidOn',event.target.value)}/>
-      </Field>
-      {form.paidOn&&<p className="text-sm text-slate-600">Once recorded as paid, this entry is locked.</p>}
-    </>}/>;
-}
-
 const payColumns=[
   {key:'name',label:'Employee',render:row=><strong>{row.name}</strong>},
   {key:'baseSalary',label:'Current base',render:row=>money(row.baseSalary,row.baseCurrency||row.currency)},
   {key:'approvedDays',label:'Approved leave days'},
   {key:'unpaidDays',label:'Unpaid leave days'},
-  {key:'amount',label:'Run amount',render:row=>money(row.amount,row.currency)},
   {key:'paidOn',label:'Paid on',render:row=>row.paidOn||'—'},
   {key:'status',label:'Status',render:row=>row.paidOn?'Paid':row.amount!=null?'Draft':'Pending'},
 ];
 
-function PayRun({query,month,setMonth}){
-  const [editor,setEditor]=useState(null);
-  const rows=query.data||[];
-  const paid=rows.filter(row=>row.paidOn);
+const validAmount=amount=>/^\d{1,14}(?:\.\d{1,2})?$/.test(amount);
+
+function totalsByCurrency(rows,amountFor){
   const totals=new Map();
-  for(const row of paid)totals.set(row.currency,(totals.get(row.currency)||0)+Number(row.amount));
+  for(const row of rows){
+    const amount=amountFor(row);
+    if(amount==null)continue;
+    totals.set(row.currency,(totals.get(row.currency)||0)+Math.round(Number(amount)*100));
+  }
+  return [...totals].map(([currency,cents])=>money(cents/100,currency)).join(' · ')||'—';
+}
+
+function PayRun({query,month,setMonth}){
+  const [edits,setEdits]=useState({});
+  const [run,setRun]=useState(null);
+  const rows=query.data||[];
+  const table=useTableRows(rows,row=>[row.name,row.currency,row.paidOn?'paid':row.amount!=null?'draft':'pending'].join(' '));
+  const paid=rows.filter(row=>row.paidOn);
+  const pending=rows.filter(row=>!row.paidOn);
+  const amountFor=row=>String(edits[row.id]??row.amount??row.baseSalary??'');
+  const incomplete=pending.filter(row=>!validAmount(amountFor(row))).length;
+  const pendingTotal=totalsByCurrency(pending,row=>validAmount(amountFor(row))?amountFor(row):null);
+  const extraTotal=totalsByCurrency(pending,row=>{
+    const amount=amountFor(row);
+    if(!validAmount(amount)||row.baseSalary==null||(row.baseCurrency&&row.baseCurrency!==row.currency))return null;
+    return Math.max(0,Number(amount)-Number(row.baseSalary));
+  });
+  const columns=[...payColumns.slice(0,4),{key:'amount',label:'Run amount',render:row=>row.paidOn
+    ?money(row.amount,row.currency)
+    :<div className="min-w-0 md:min-w-32">
+      <span className="block text-xs text-slate-500">{row.currency}</span>
+      <Input type="number" inputMode="decimal" min="0" max="99999999999999.99" step="0.01"
+        aria-label={`Run amount for ${row.name} (${row.currency})`} aria-invalid={!validAmount(amountFor(row))}
+        placeholder="Enter amount" value={amountFor(row)}
+        onChange={event=>{const value=event.target.value;setEdits(current=>({...current,[row.id]:value}));}}/>
+    </div>},...payColumns.slice(4)];
+  function prepareRun(){
+    setRun({total:pendingTotal,rows:pending.map(row=>({
+      employeeId:row.id,amount:amountFor(row),version:row.version,employeeVersion:row.employeeVersion
+    }))});
+  }
   return <div className="space-y-3">
-    <Panel className="flex flex-wrap items-end justify-between gap-3 p-4">
-      <div>
-        <h2 className="font-semibold">Monthly salary run</h2>
-        <p className="text-sm text-slate-500">Approved leave is shown in calendar days. Set the final amount and record payments made outside Sophidesk.</p>
+    <Panel className="space-y-3 p-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Monthly salary run</h2>
+          <p className="text-sm text-slate-500">Review the run amounts and approved leave before recording payments.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Payroll month"><Input type="month" min="1900-01" max={today().slice(0,7)} value={month}
+            onChange={event=>{if(event.target.value)setMonth(event.target.value);}}/></Field>
+          <Button icon={Check} className="!border-emerald-700 !bg-emerald-700 !text-white hover:!bg-emerald-800"
+            disabled={query.loading||!!query.error||!pending.length||incomplete>0} onClick={prepareRun}>Run Pay</Button>
+        </div>
       </div>
-      <Field label="Payroll month"><Input type="month" min="1900-01" max={today().slice(0,7)} value={month}
-        onChange={event=>{if(event.target.value)setMonth(event.target.value);}}/></Field>
+      {incomplete>0&&<p role="status" className="text-sm text-amber-800">Enter a valid run amount for {incomplete} pending {incomplete===1?'employee':'employees'}.</p>}
     </Panel>
-    {query.data&&<div className="grid gap-3 sm:grid-cols-3">
-      <Panel className="p-4"><p className="text-sm text-slate-500">Employees</p><strong className="text-xl tabular-nums">{rows.length}</strong></Panel>
-      <Panel className="p-4"><p className="text-sm text-slate-500">Payments recorded</p><strong className="text-xl tabular-nums">{paid.length}</strong></Panel>
-      <Panel className="p-4"><p className="text-sm text-slate-500">Total paid</p>
-        <strong className="text-xl tabular-nums">{[...totals].map(([currency,total])=>money(total,currency)).join(' · ')||'—'}</strong>
-      </Panel>
+    {query.data&&<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {[
+        ['Employees',rows.length],
+        ['Total paid',totalsByCurrency(paid,row=>row.amount),`${paid.length} payments recorded`],
+        ['Pending pay',pendingTotal,`${pending.length} employees pending`],
+        ['Extra pending pay',extraTotal,'Amount above current base salary'],
+      ].map(([label,value,detail])=><Panel key={label} className="min-w-0 p-4">
+        <p className="text-sm text-slate-500">{label}</p>
+        <strong className="break-words text-xl tabular-nums">{value}</strong>
+        {detail&&<p className="text-xs text-slate-500">{detail}</p>}
+      </Panel>)}
     </div>}
-    <DataTable query={query} rows={rows} columns={payColumns}
-      emptyTitle="No employees for this month" emptyDetail="Choose another payroll month."
-      actions={row=>!row.paidOn&&<Button variant="secondary" onClick={()=>setEditor({row,month})}>Edit pay</Button>}/>
-    {editor&&<PayEditor {...editor} close={()=>setEditor(null)} saved={query.reload}/>}
+    <DataTable query={query} rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} columns={columns}
+      toolbar={<TableSearch table={table} placeholder="Search employees or pay status"/>}
+      emptyTitle="No employees for this month" emptyDetail="Choose another payroll month."/>
+    {run&&<RecordEditor title={`Run Pay · ${monthName(month)}`}
+      description={`Record ${run.total} as paid for ${run.rows.length} employees. Confirm only after the payments have been made externally.`}
+      initial={{paidOn:today()}} onClose={()=>setRun(null)} saveLabel="Record payments" message="Payroll run recorded"
+      onSave={form=>post(`${path}/run?month=${month}`,{paidOn:form.paidOn,rows:run.rows})}
+      onDone={()=>{setEdits({});query.reload();}}
+      render={(form,set)=><Field label="Actual payment date (GST)" required>
+        <Input type="date" max={today()} required value={form.paidOn} onChange={event=>set('paidOn',event.target.value)}/>
+      </Field>}/>}
   </div>;
 }
 
-export default function EmployeePayroll(){
+const headings={
+  pay:['Payroll','Review monthly salary amounts and record payments.'],
+  leave:['Leave','Review employee leave requests.'],
+  myPayroll:['My Payroll','View your recorded monthly earnings.'],
+  myLeave:['My Leave','Apply for leave and check your requests.'],
+};
+
+export default function EmployeePayroll({view}){
   const {admin,user}=useAuth();
-  const [view,setView]=useState(admin?'pay':'self');
+  const current=view||(admin?'pay':'myLeave');
   const [month,setMonth]=useState(()=>today().slice(0,7));
-  const payroll=useQuery(signal=>get(`${path}/run`,{month},signal),`payroll:${user.id}:${month}`,admin&&view==='pay');
-  const leave=useQuery(signal=>get(`${path}/leave`,undefined,signal),`payroll-leave:${user.id}`,admin&&view==='leave',30000);
+  const payroll=useQuery(signal=>get(`${path}/run`,{month},signal),`payroll:${user.id}:${month}`,admin&&current==='pay');
+  const leave=useQuery(signal=>get(`${path}/leave`,undefined,signal),`payroll-leave:${user.id}`,admin&&current==='leave',30000);
+  const [title,description]=headings[current];
   return <div className="space-y-4">
-    <PageHeader title="Leave and payroll" description={admin?'Review leave and record monthly salary payments.':'Request leave and view your monthly earnings.'}/>
-    {admin&&<div className="flex flex-wrap gap-2" role="group" aria-label="Leave and payroll view">
-      {[['pay','Salary run'],['leave','Leave approvals'],['self','My leave and earnings']].map(([key,label])=>
-        <Button key={key} variant={view===key?'primary':'secondary'} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</Button>)}
-    </div>}
-    {admin&&view==='pay'&&<PayRun query={payroll} month={month} setMonth={setMonth}/>}
-    {admin&&view==='leave'&&<LeaveApprovals query={leave} onReview={()=>{leave.reload();payroll.reload();}}/>}
-    {(!admin||view==='self')&&<MyWorkspace/>}
+    <PageHeader title={title} description={description}/>
+    {admin&&current==='pay'&&<PayRun key={month} query={payroll} month={month} setMonth={setMonth}/>}
+    {admin&&current==='leave'&&<LeaveApprovals query={leave} onReview={leave.reload}/>}
+    {(current==='myPayroll'||current==='myLeave')&&<MyWorkspace key={current} view={current}/>}
   </div>;
 }
