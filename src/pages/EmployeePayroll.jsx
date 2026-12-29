@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Check,Plus,X} from 'lucide-react';
+import {Check,ChevronLeft,ChevronRight,Plus,X} from 'lucide-react';
 import {useAuth} from '../auth/AuthProvider';
 import {useMutation} from '../hooks/useMutation';
 import {useTableRows} from '../hooks/useTableRows';
@@ -7,7 +7,7 @@ import {useQuery} from '../hooks/useQuery';
 import {get,post} from '../services/helpers';
 import DataTable from '../reusable/DataTable';
 import RecordEditor from '../reusable/RecordEditor';
-import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState,Select,Textarea} from '../reusable/UI';
+import {Button,ErrorState,Field,IconButton,Input,PageHeader,Panel,QueryState,Select,Textarea,inputClass} from '../reusable/UI';
 import {dubaiInput} from '../utils/format';
 
 const path='/employee-payroll';
@@ -157,9 +157,24 @@ function totalsByCurrency(rows,amountFor){
   return [...totals].map(([currency,cents])=>money(cents/100,currency)).join(' · ')||'—';
 }
 
+function PayrollMonth({month,onChange}){
+  function shift(offset){
+    const [year,number]=month.split('-').map(Number);
+    const index=year*12+number-1+offset;
+    onChange(`${Math.floor(index/12)}-${String(index%12+1).padStart(2,'0')}`);
+  }
+  return <div className="flex items-end gap-1">
+    <IconButton icon={ChevronLeft} title="Previous payroll month" disabled={month==='1900-01'} onClick={()=>shift(-1)}/>
+    <Field label="Payroll month"><Input type="month" min="1900-01" max="9998-12" value={month}
+      onChange={event=>{const value=event.target.value;if(event.target.validity.valid&&value)onChange(value);}}/></Field>
+    <IconButton icon={ChevronRight} title="Next payroll month" disabled={month==='9998-12'} onClick={()=>shift(1)}/>
+  </div>;
+}
+
 function PayRun({query,month,setMonth}){
   const [edits,setEdits]=useState({});
   const [run,setRun]=useState(null);
+  const future=month>today().slice(0,7);
   const rows=query.data||[];
   const table=useTableRows(rows,row=>[row.name,row.currency,row.paidOn?'paid':row.amount!=null?'draft':'pending'].join(' '));
   const paid=rows.filter(row=>row.paidOn);
@@ -174,12 +189,13 @@ function PayRun({query,month,setMonth}){
   });
   const columns=[...payColumns.slice(0,4),{key:'amount',label:'Run amount',render:row=>row.paidOn
     ?money(row.amount,row.currency)
-    :<div className="min-w-0 md:min-w-32">
-      <span className="block text-xs text-slate-500">{row.currency}</span>
+    :future?money(row.amount??row.baseSalary,row.currency)
+    :<div className="flex w-full max-w-40 items-center gap-2">
       <Input type="number" inputMode="decimal" min="0" max="99999999999999.99" step="0.01"
         aria-label={`Run amount for ${row.name} (${row.currency})`} aria-invalid={!validAmount(amountFor(row))}
-        placeholder="Enter amount" value={amountFor(row)}
+        className={`${inputClass} text-right tabular-nums`} placeholder="Amount" value={amountFor(row)}
         onChange={event=>{const value=event.target.value;setEdits(current=>({...current,[row.id]:value}));}}/>
+      <span aria-hidden="true" className="shrink-0 text-xs font-medium text-slate-500">{row.currency}</span>
     </div>},...payColumns.slice(4)];
   function prepareRun(){
     setRun({total:pendingTotal,rows:pending.map(row=>({
@@ -194,13 +210,13 @@ function PayRun({query,month,setMonth}){
           <p className="text-sm text-slate-500">Review the run amounts and approved leave before recording payments.</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Payroll month"><Input type="month" min="1900-01" max={today().slice(0,7)} value={month}
-            onChange={event=>{if(event.target.value)setMonth(event.target.value);}}/></Field>
+          <PayrollMonth month={month} onChange={setMonth}/>
           <Button icon={Check} className="!border-emerald-700 !bg-emerald-700 !text-white hover:!bg-emerald-800"
-            disabled={query.loading||!!query.error||!pending.length||incomplete>0} onClick={prepareRun}>Run Pay</Button>
+            disabled={future||query.loading||!!query.error||!pending.length||incomplete>0} onClick={prepareRun}>Run Pay</Button>
         </div>
       </div>
-      {incomplete>0&&<p role="status" className="text-sm text-amber-800">Enter a valid run amount for {incomplete} pending {incomplete===1?'employee':'employees'}.</p>}
+      {future&&<p role="status" className="text-sm text-slate-600">Future payroll preview. Run Pay becomes available when this month starts.</p>}
+      {!future&&incomplete>0&&<p role="status" className="text-sm text-amber-800">Enter a valid run amount for {incomplete} pending {incomplete===1?'employee':'employees'}.</p>}
     </Panel>
     {query.data&&<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[
