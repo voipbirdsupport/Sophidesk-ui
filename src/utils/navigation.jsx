@@ -7,7 +7,7 @@ export const navGroups=[{name:'Workspace',items:[{path:'/',title:'Dashboard',ico
 ]},{name:'Employee Management',icon:ContactRound,feature:'EMPLOYEES',items:[
   {path:'/employees',title:'Employees',icon:Users,admin:true},
   {path:'/payroll',title:'Payroll',icon:Receipt,admin:true},
-  {path:'/leave',title:'Leave',icon:CalendarClock,admin:true},
+  {path:'/leave',title:'Leave',icon:CalendarClock,permissions:['LEAVE_REVIEW:READ']},
 ]},{name:'Sales',feature:'SALES',items:[
   {path:'/sales/inventory',title:'Inventory',icon:Package,permissions:['INVENTORY:READ']},
   {path:'/sales/customers',title:'Customers',icon:Contact,permissions:['SALES_DOCUMENTS:READ']},
