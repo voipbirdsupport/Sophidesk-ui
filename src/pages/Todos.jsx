@@ -1,10 +1,11 @@
 import {useState} from 'react';
 import {Check,Plus,RefreshCw,RotateCcw,Users} from 'lucide-react';
 import {useAuth} from '../auth/AuthProvider';
-import {useQuery} from '../hooks/useQuery';
+import {usePage,useQuery} from '../hooks/useQuery';
 import {useMutation} from '../hooks/useMutation';
 import {get,post,put,patch} from '../services/helpers';
-import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState,Textarea} from '../reusable/UI';
+import {Button,ErrorState,Field,IconButton,Input,PageHeader,Textarea} from '../reusable/UI';
+import DataTable from '../reusable/DataTable';
 import RecordEditor from '../reusable/RecordEditor';
 
 function PeoplePicker({users,value,onChange}){
@@ -55,12 +56,12 @@ function TodoEditor({row,onClose,onDone}){
 export default function Todos(){
   const {user}=useAuth();
   const [completed,setCompleted]=useState(false);
-  const [page,setPage]=useState(0);
+  const pager=usePage();
+  const {page,size,setPage}=pager;
   const [editor,setEditor]=useState(null);
   const mutation=useMutation();
-  const query=useQuery(signal=>get('/todos',{completed,page},signal),`todos:${user.id}:${completed}:${page}`);
+  const query=useQuery(signal=>get('/todos',{completed,page,size},signal),`todos:${user.id}:${completed}:${page}:${size}`);
   const rows=query.data?.content||[];
-  const lastPage=Math.max(0,(query.data?.totalPages||1)-1);
   function switchList(value){setCompleted(value);setPage(0);}
   function toggle(row){
     mutation.run(()=>patch(`/todos/${row.id}/completion`,{completed:!row.completed}),()=>{
@@ -74,41 +75,30 @@ export default function Todos(){
       <Button icon={Plus} onClick={()=>setEditor({})}>New to-do</Button>
     </PageHeader>
     {mutation.error&&<ErrorState error={mutation.error}/>}
-    <Panel className="overflow-hidden">
-      <div className="flex gap-2 border-b border-slate-200 p-3">
-        {[false,true].map(value=><button key={String(value)} type="button" aria-pressed={completed===value} onClick={()=>switchList(value)}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold ${completed===value?'bg-brand-900 text-white':'text-slate-600 hover:bg-slate-100'}`}>
-          {value?'Completed':'Open'}
-        </button>)}
-      </div>
-      <QueryState query={query}>
-        {!rows.length&&<p className="p-8 text-center text-sm text-slate-500">No {completed?'completed':'open'} to-dos.</p>}
-        <ul className="divide-y divide-slate-100">
-          {rows.map(row=><li key={row.id} className="flex flex-wrap items-start justify-between gap-4 p-4">
-            <div className="min-w-[13rem] flex-1">
-              <h2 className="break-words font-semibold text-ink">{row.title}</h2>
-              {row.notes&&<p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">{row.notes}</p>}
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                {row.dueOn&&<span>Due {row.dueOn}</span>}
-                {row.assignees.length?row.assignees.map(person=><span key={person.id} className="rounded-full bg-slate-100 px-2 py-1">{person.name}</span>)
-                  :<span>Personal</span>}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {row.creatorId===user.id&&<Button variant="secondary" icon={Users} onClick={()=>setEditor({row})}>Assign users</Button>}
-              <Button variant="secondary" icon={completed?RotateCcw:Check} disabled={mutation.busy} onClick={()=>toggle(row)}>
-                {completed?'Reopen':'Complete'}
-              </Button>
-            </div>
-          </li>)}
-        </ul>
-        {lastPage>0&&<div className="flex items-center justify-between gap-2 border-t border-slate-200 p-3">
-          <Button variant="secondary" disabled={page===0} onClick={()=>setPage(page-1)}>Previous</Button>
-          <span className="text-xs text-slate-500">{page+1} / {lastPage+1}</span>
-          <Button variant="secondary" disabled={page>=lastPage} onClick={()=>setPage(page+1)}>Next</Button>
-        </div>}
-      </QueryState>
-    </Panel>
+    <DataTable
+      query={query} pager={pager}
+      emptyTitle={completed?'No completed to-dos':'No open to-dos'}
+      emptyDetail={completed?'Completed tasks will appear here.':'Create a to-do to get started.'}
+      toolbar={[false,true].map(value=><button key={String(value)} type="button" aria-pressed={completed===value} onClick={()=>switchList(value)}
+        className={`rounded-lg px-3 py-2 text-sm font-semibold ${completed===value?'bg-brand-900 text-white':'text-slate-600 hover:bg-slate-100'}`}>
+        {value?'Completed':'Open'}
+      </button>)}
+      columns={[
+        {key:'title',label:'To-do',cellClass:'max-w-md',render:row=><div className="min-w-0">
+          <strong className="break-words">{row.title}</strong>
+          {row.notes&&<p className="mt-1 whitespace-pre-wrap break-words text-sm font-normal text-slate-600">{row.notes}</p>}
+        </div>},
+        {key:'dueOn',label:'Due date',cellClass:'whitespace-nowrap tabular-nums'},
+        {key:'assignees',label:'Assigned users',render:row=>row.assignees.length?<div className="flex flex-wrap gap-1">
+          {row.assignees.map(person=><span key={person.id} className="rounded-full bg-slate-100 px-2 py-1 text-xs">{person.name}</span>)}
+        </div>:<span>Personal</span>},
+      ]}
+      actions={row=><>
+        {row.creatorId===user.id&&<IconButton icon={Users} title="Assign users" onClick={()=>setEditor({row})}/>}
+        <IconButton icon={row.completed?RotateCcw:Check} title={row.completed?'Reopen':'Complete'}
+          disabled={mutation.busy} onClick={()=>toggle(row)}/>
+      </>}
+    />
     {editor&&<TodoEditor row={editor.row} onClose={()=>setEditor(null)} onDone={()=>{
       if(!editor.row)switchList(false);
       query.reload();

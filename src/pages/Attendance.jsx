@@ -5,6 +5,8 @@ import {useQuery} from '../hooks/useQuery';
 import {useMutation} from '../hooks/useMutation';
 import {get,post,put} from '../services/helpers';
 import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState,Select} from '../reusable/UI';
+import DataTable from '../reusable/DataTable';
+import Modal from '../reusable/Modal';
 import RecordEditor from '../reusable/RecordEditor';
 import {dateTime,dubaiInput,label} from '../utils/format';
 
@@ -85,8 +87,7 @@ function ClockPanel({data,reload}){
   </Panel>;
 }
 
-function EmployeeTimeRanking({rows}){
-  const [order,setOrder]=useState('most');
+function EmployeeTimeRanking({rows,order,setOrder}){
   if(rows.some(row=>!row.shift.employeeId)){
     return <p className="text-sm text-slate-500">Employee time ranking requires the updated attendance backend.</p>;
   }
@@ -98,91 +99,88 @@ function EmployeeTimeRanking({rows}){
     total.shifts++;
     totals.set(shift.employeeId,total);
   }
-  const ranking=[...totals.entries()].sort(([,a],[,b])=>
+  const ranking=[...totals.entries()].map(([id,total])=>({id,...total})).sort((a,b)=>
     (order==='most'?b.worked-a.worked:a.worked-b.worked)||a.name.localeCompare(b.name));
-  return <section aria-label="Worked time by employee" className="rounded-xl border border-slate-200">
-    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 p-3">
+  return <DataTable rows={ranking}
+    emptyTitle="No matching employees" emptyDetail="Choose another date range or clear the employee filter."
+    toolbar={<div className="grid w-full gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)] sm:items-end">
       <div>
         <h3 className="font-semibold">Worked time by employee</h3>
-        <p className="text-sm text-slate-500">Totals exclude breaks and include time logged so far on open shifts. Only employees with matching shifts appear.</p>
+        <p className="text-sm text-slate-500">Totals exclude breaks and include work logged so far on open shifts.</p>
       </div>
       <Field label="Sort by worked time">
         <Select value={order} onChange={event=>setOrder(event.target.value)}
           options={[{value:'most',label:'Most time first'},{value:'least',label:'Least time first'}]}/>
       </Field>
-    </div>
-    <div className="overflow-x-auto">
-      <table className="w-full whitespace-nowrap text-left text-sm">
-        <thead className="border-b border-slate-200 text-xs text-slate-600">
-          <tr>
-            <th scope="col" className="p-3">Employee</th>
-            <th scope="col" className="p-3" aria-sort={order==='most'?'descending':'ascending'}>Total worked</th>
-            <th scope="col" className="p-3">Total breaks</th>
-            <th scope="col" className="p-3">Shifts</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {ranking.map(([employeeId,total])=><tr key={employeeId}>
-            <th scope="row" className="p-3 font-semibold">{total.name}</th>
-            <td className="p-3 font-semibold tabular-nums">{duration(total.worked)}</td>
-            <td className="p-3 tabular-nums">{duration(total.breaks)}</td>
-            <td className="p-3 tabular-nums">{total.shifts}</td>
-          </tr>)}
-        </tbody>
-      </table>
-    </div>
-  </section>;
+    </div>}
+    columns={[
+      {key:'name',label:'Employee',render:row=><strong>{row.name}</strong>},
+      {key:'worked',label:'Total worked',cellClass:'tabular-nums',render:row=><strong>{duration(row.worked)}</strong>},
+      {key:'breaks',label:'Total breaks',cellClass:'tabular-nums',render:row=>duration(row.breaks)},
+      {key:'shifts',label:'Shifts',cellClass:'tabular-nums'},
+    ]}/>;
 }
+
+const shiftColumns=[
+  {key:'employee',label:'Employee',render:row=><strong>{row.shift.employee}</strong>},
+  {key:'startedAt',label:'Clock in (GST)',render:row=>dateTime(row.shift.startedAt)},
+  {key:'endedAt',label:'Clock out (GST)',render:row=>row.shift.endedAt?dateTime(row.shift.endedAt):'In progress'},
+  {key:'workedSeconds',label:'Worked',cellClass:'tabular-nums',render:row=>duration(row.workedSeconds)},
+  {key:'breakSeconds',label:'Break',cellClass:'tabular-nums',render:row=>duration(row.breakSeconds)},
+];
 
 function Reports(){
   const [dates,setDates]=useState(()=>({from:today().slice(0,7)+'-01',to:today()}));
   const [filter,setFilter]=useState('');
   const [selected,setSelected]=useState(null);
+  const [view,setView]=useState('employees');
+  const [order,setOrder]=useState('most');
   const fromMs=Date.parse(dates.from),toMs=Date.parse(dates.to);
   const valid=Number.isFinite(fromMs)&&Number.isFinite(toMs)&&toMs>=fromMs&&toMs-fromMs<=30*86400000;
   const query=useQuery(signal=>get('/attendance/report',dates,signal),`attendance-report:${dates.from}:${dates.to}`,valid);
   const rows=(query.data||[]).filter(r=>r.shift.employee.toLowerCase().includes(filter.trim().toLowerCase()));
-  return <Panel className="space-y-3 p-4 sm:p-5">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="font-semibold">Attendance report</h2><p className="text-sm text-slate-500">Shifts are grouped by the date they started, in GST.</p></div>
-      <Button icon={RefreshCw} variant="secondary" disabled={!valid} onClick={query.reload}>Refresh report</Button>
-    </div>
-    <div className="grid gap-3 sm:grid-cols-3">
-      <Field label="From"><Input type="date" value={dates.from} onChange={e=>setDates({...dates,from:e.target.value})}/></Field>
-      <Field label="To"><Input type="date" value={dates.to} onChange={e=>setDates({...dates,to:e.target.value})}/></Field>
-      <Field label="Employee"><Input placeholder="Filter by name" value={filter} onChange={e=>setFilter(e.target.value)}/></Field>
-    </div>
-    {!valid&&<p className="text-sm text-rose-700" role="alert">Choose a valid date range of up to 31 days.</p>}
-    {valid&&<QueryState query={query}>
-      {!rows.length?<p className="py-4 text-sm text-slate-500">No attendance records match.</p>:<>
-        <EmployeeTimeRanking rows={rows}/>
-        <div className="overflow-x-auto">
-        <table className="w-full min-w-[680px] text-left text-sm">
-          <thead className="border-b border-slate-200 text-xs text-slate-600"><tr>{['Employee','Clock in (GST)','Clock out (GST)','Worked','Break',''].map(name=><th key={name} scope="col" className="p-2">{name}</th>)}</tr></thead>
-          <tbody>{rows.map(({shift,workedSeconds,breakSeconds,events})=><ReportRows key={shift.id}
-            {...{shift,workedSeconds,breakSeconds,events}} expanded={selected===shift.id} toggle={()=>setSelected(selected===shift.id?null:shift.id)}/>)}</tbody>
-        </table>
+  return <section aria-label="Attendance report" className="space-y-3">
+    <Panel className="space-y-4 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="font-semibold">Attendance report</h2><p className="text-sm text-slate-500">Shifts are grouped by their start date in GST.</p></div>
+        <Button icon={RefreshCw} variant="secondary" disabled={!valid||query.loading} onClick={query.reload}>Refresh report</Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="From"><Input type="date" value={dates.from} onChange={e=>setDates({...dates,from:e.target.value})}/></Field>
+        <Field label="To"><Input type="date" value={dates.to} onChange={e=>setDates({...dates,to:e.target.value})}/></Field>
+        <div className="sm:col-span-2 lg:col-span-1">
+          <Field label="Employee"><Input placeholder="Filter by name" value={filter} onChange={e=>setFilter(e.target.value)}/></Field>
         </div>
-      </>}
+      </div>
+      {!valid&&<p className="text-sm text-rose-700" role="alert">Choose a valid date range of up to 31 days.</p>}
+      <div role="group" aria-label="Report view" className="flex flex-wrap gap-1">
+        {[['employees','Employee totals'],['shifts','Shift log']].map(([key,name])=>
+          <Button key={key} variant={view===key?'primary':'secondary'} aria-pressed={view===key}
+            onClick={()=>setView(key)}>{name}</Button>
+        )}
+      </div>
+    </Panel>
+    {valid&&<QueryState query={query}>
+      {view==='employees'
+        ?<EmployeeTimeRanking rows={rows} order={order} setOrder={setOrder}/>
+        :<DataTable columns={shiftColumns} rows={rows.map(row=>({...row,id:row.shift.id}))}
+          emptyTitle="No matching shifts" emptyDetail="Choose another date range or clear the employee filter."
+          actions={row=><Button variant="secondary" onClick={()=>setSelected(row)}>Locations</Button>}/>}
     </QueryState>}
-  </Panel>;
+    {selected&&<ShiftLocations row={selected} close={()=>setSelected(null)}/>}
+  </section>;
 }
 
-function ReportRows({shift,workedSeconds,breakSeconds,events,expanded,toggle}){
-  return <>
-    <tr className="border-b border-slate-100">
-      <th scope="row" className="p-2 font-semibold">{shift.employee}</th>
-      <td className="p-2">{dateTime(shift.startedAt)}</td><td className="p-2">{shift.endedAt?dateTime(shift.endedAt):'In progress'}</td>
-      <td className="p-2 tabular-nums">{duration(workedSeconds)}</td><td className="p-2 tabular-nums">{duration(breakSeconds)}</td>
-      <td className="p-2"><Button variant="secondary" aria-expanded={expanded} onClick={toggle}>{expanded?'Hide locations':'Locations'}</Button></td>
-    </tr>
-    {expanded&&<tr><td colSpan={6} className="bg-slate-50 p-3">
-      <p className="mb-2 text-sm">Office hours {time(shift.officeOpens)}–{time(shift.officeCloses)} GST</p>
-      <ul className="space-y-1 text-xs">{events.map((e,index)=><li key={index}>
-        {label(e.action)} · {dateTime(e.at)} · Lat {e.latitude.toFixed(6)}, Lon {e.longitude.toFixed(6)} · ±{Math.round(e.accuracy)} m
-      </li>)}</ul>
-    </td></tr>}
-  </>;
+function ShiftLocations({row:{shift,events},close}){
+  return <Modal title={`Shift locations · ${shift.employee}`} description={dateTime(shift.startedAt)} onClose={close}>
+    <p className="mb-3 text-sm">Office hours {time(shift.officeOpens)}–{time(shift.officeCloses)} GST</p>
+    <ul className="divide-y divide-slate-100">
+      {events.map((event,index)=><li key={index} className="space-y-1 py-2 text-sm">
+        <p className="font-medium">{label(event.action)} · {dateTime(event.at)}</p>
+        <p className="break-words text-slate-600">Lat {event.latitude.toFixed(6)}, Lon {event.longitude.toFixed(6)} · ±{Math.round(event.accuracy)} m</p>
+      </li>)}
+    </ul>
+  </Modal>;
 }
 
 export default function Attendance(){
