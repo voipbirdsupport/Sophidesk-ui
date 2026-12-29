@@ -1,5 +1,11 @@
 export const label = v => v == null || v === '' ? '—' : String(v).replaceAll('_',' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 export const dateTime = value => {if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('en-AE',{timeZone:'Asia/Dubai',dateStyle:'medium',timeStyle:'short'}).format(d);};
+const calendarDateFormat = new Intl.DateTimeFormat('en-AE',{timeZone:'UTC',dateStyle:'medium'});
+export const calendarDate = value => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) return '—';
+    const date = new Date(value.slice(0,10)+'T00:00:00Z');
+    return Number.isNaN(date.getTime())?'—':calendarDateFormat.format(date);
+};
 export const dubaiInput = value => {if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?'':new Date(d.getTime()+4*3600000).toISOString().slice(0,16);};
 export const utcInstant = value => value ? new Date(`${value}:00+04:00`).toISOString() : null;
 export const initials = value => String(value||'User').split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()).join('');
