@@ -4,7 +4,7 @@ import {useAuth} from '../auth/AuthProvider';
 import {useQuery} from '../hooks/useQuery';
 import {useMutation} from '../hooks/useMutation';
 import {get,post,put} from '../services/helpers';
-import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState} from '../reusable/UI';
+import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState,Select} from '../reusable/UI';
 import RecordEditor from '../reusable/RecordEditor';
 import {dateTime,dubaiInput,label} from '../utils/format';
 
@@ -85,6 +85,55 @@ function ClockPanel({data,reload}){
   </Panel>;
 }
 
+function EmployeeTimeRanking({rows}){
+  const [order,setOrder]=useState('most');
+  if(rows.some(row=>!row.shift.employeeId)){
+    return <p className="text-sm text-slate-500">Employee time ranking requires the updated attendance backend.</p>;
+  }
+  const totals=new Map();
+  for(const {shift,workedSeconds,breakSeconds} of rows){
+    const total=totals.get(shift.employeeId)||{name:shift.employee,worked:0,breaks:0,shifts:0};
+    total.worked+=workedSeconds;
+    total.breaks+=breakSeconds;
+    total.shifts++;
+    totals.set(shift.employeeId,total);
+  }
+  const ranking=[...totals.entries()].sort(([,a],[,b])=>
+    (order==='most'?b.worked-a.worked:a.worked-b.worked)||a.name.localeCompare(b.name));
+  return <section aria-label="Worked time by employee" className="rounded-xl border border-slate-200">
+    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 p-3">
+      <div>
+        <h3 className="font-semibold">Worked time by employee</h3>
+        <p className="text-sm text-slate-500">Totals exclude breaks and include time logged so far on open shifts. Only employees with matching shifts appear.</p>
+      </div>
+      <Field label="Sort by worked time">
+        <Select value={order} onChange={event=>setOrder(event.target.value)}
+          options={[{value:'most',label:'Most time first'},{value:'least',label:'Least time first'}]}/>
+      </Field>
+    </div>
+    <div className="overflow-x-auto">
+      <table className="w-full whitespace-nowrap text-left text-sm">
+        <thead className="border-b border-slate-200 text-xs text-slate-600">
+          <tr>
+            <th scope="col" className="p-3">Employee</th>
+            <th scope="col" className="p-3" aria-sort={order==='most'?'descending':'ascending'}>Total worked</th>
+            <th scope="col" className="p-3">Total breaks</th>
+            <th scope="col" className="p-3">Shifts</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {ranking.map(([employeeId,total])=><tr key={employeeId}>
+            <th scope="row" className="p-3 font-semibold">{total.name}</th>
+            <td className="p-3 font-semibold tabular-nums">{duration(total.worked)}</td>
+            <td className="p-3 tabular-nums">{duration(total.breaks)}</td>
+            <td className="p-3 tabular-nums">{total.shifts}</td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+  </section>;
+}
+
 function Reports(){
   const [dates,setDates]=useState(()=>({from:today().slice(0,7)+'-01',to:today()}));
   const [filter,setFilter]=useState('');
@@ -105,13 +154,16 @@ function Reports(){
     </div>
     {!valid&&<p className="text-sm text-rose-700" role="alert">Choose a valid date range of up to 31 days.</p>}
     {valid&&<QueryState query={query}>
-      {!rows.length?<p className="py-4 text-sm text-slate-500">No attendance records match.</p>:<div className="overflow-x-auto">
+      {!rows.length?<p className="py-4 text-sm text-slate-500">No attendance records match.</p>:<>
+        <EmployeeTimeRanking rows={rows}/>
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] text-left text-sm">
           <thead className="border-b border-slate-200 text-xs text-slate-600"><tr>{['Employee','Clock in (GST)','Clock out (GST)','Worked','Break',''].map(name=><th key={name} scope="col" className="p-2">{name}</th>)}</tr></thead>
           <tbody>{rows.map(({shift,workedSeconds,breakSeconds,events})=><ReportRows key={shift.id}
             {...{shift,workedSeconds,breakSeconds,events}} expanded={selected===shift.id} toggle={()=>setSelected(selected===shift.id?null:shift.id)}/>)}</tbody>
         </table>
-      </div>}
+        </div>
+      </>}
     </QueryState>}
   </Panel>;
 }
