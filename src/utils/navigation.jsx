@@ -1,9 +1,13 @@
 
 import {Clock,ContactRound,ListTodo,Monitor,Settings,Package,Contact,FileText,Receipt,LayoutDashboard,Inbox,Ticket,CalendarClock,ChartNoAxesCombined,Users,ShieldCheck,Boxes,Building2,PlugZap,ScrollText,BarChart3,Bot} from 'lucide-react';
 export const navGroups=[{name:'Workspace',items:[{path:'/',title:'Dashboard',icon:LayoutDashboard},{path:'/inbox',title:'Omnichannel inbox',icon:Inbox,permissions:['INBOX:READ','TICKETS:READ']},{path:'/tickets',title:'Tickets',icon:Ticket,permissions:['TICKETS:READ']},{path:'/assist',title:'Assist',icon:Monitor,permissions:['TICKETS:READ']},{path:'/reminders',title:'Task reminders',icon:CalendarClock,permissions:['TICKETS:READ','TASKS:READ']},{path:'/todos',title:'To-do',icon:ListTodo},{path:'/reports',title:'Agent performance',icon:BarChart3,permissions:['AGENT_PERFORMANCE:READ']}]},{name:'People',items:[
-  {path:'/employees',title:'Employee Management',icon:ContactRound,admin:true,feature:'EMPLOYEES'},
-  {path:'/leave-payroll',title:'Leave and payroll',icon:CalendarClock,feature:'EMPLOYEES'},
+  {path:'/my-payroll',title:'My Payroll',icon:Receipt,agentOnly:true,feature:'EMPLOYEES'},
+  {path:'/my-leave',title:'My Leave',icon:CalendarClock,agentOnly:true,feature:'EMPLOYEES'},
   {path:'/attendance',title:'Attendance',icon:Clock,feature:'ATTENDANCE'},
+]},{name:'Employee Management',icon:ContactRound,feature:'EMPLOYEES',items:[
+  {path:'/employees',title:'Employees',icon:Users,admin:true},
+  {path:'/payroll',title:'Payroll',icon:Receipt,admin:true},
+  {path:'/leave',title:'Leave',icon:CalendarClock,admin:true},
 ]},{name:'Sales',feature:'SALES',items:[
   {path:'/sales/inventory',title:'Inventory',icon:Package,permissions:['INVENTORY:READ']},
   {path:'/sales/customers',title:'Customers',icon:Contact,permissions:['SALES_DOCUMENTS:READ']},
