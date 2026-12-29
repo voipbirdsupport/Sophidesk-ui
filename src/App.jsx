@@ -56,7 +56,7 @@ export default function App(){
         <Route path="employees" element={guard(<FeatureGate code="EMPLOYEES"><Employees/></FeatureGate>,[],true)}/>
         <Route path="leave-payroll" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll/></FeatureGate>}/>
         <Route path="payroll" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="pay"/></FeatureGate>,[],true)}/>
-        <Route path="leave" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="leave"/></FeatureGate>,[],true)}/>
+        <Route path="leave" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="leave"/></FeatureGate>,['LEAVE_REVIEW:READ'])}/>
         <Route path="my-payroll" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll view="myPayroll"/></FeatureGate>}/>
         <Route path="my-leave" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll view="myLeave"/></FeatureGate>}/>
         <Route path="attendance" element={<FeatureGate code="ATTENDANCE"><Attendance/></FeatureGate>}/>
