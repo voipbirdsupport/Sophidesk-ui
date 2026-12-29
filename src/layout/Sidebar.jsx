@@ -7,7 +7,7 @@ import {navGroups} from '../utils/navigation';
 import {useWorkspaceFeatures} from '../features/WorkspaceFeatures';
 
 export default function Sidebar({collapsed,mobileOpen,close}) {
-  const {user}=useAuth();
+  const {user,admin}=useAuth();
   const features=useWorkspaceFeatures().data;
   const {pathname}=useLocation();
   const current=navGroups.find(g=>g.items.some(item=>item.path===pathname||pathname.startsWith(item.path+'/')))?.name;
@@ -33,12 +33,12 @@ export default function Sidebar({collapsed,mobileOpen,close}) {
       </div>
       <nav className="min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-2 py-4">
         {navGroups.map(group=>{
-          const items=group.items.filter(item=>routeAllowed(user,item)&&(!(item.feature||group.feature)||features?.[item.feature||group.feature]===true));
+          const items=group.items.filter(item=>!(item.agentOnly&&admin)&&routeAllowed(user,item)&&(!(item.feature||group.feature)||features?.[item.feature||group.feature]===true));
           if(!items.length) return null;
           const props={items,collapsed,close};
-          if(group.name==='Sales'||(short&&group.name==='Administration')){
+          if(group.icon||group.name==='Sales'||(short&&group.name==='Administration')){
             const open=expanded===group.name;
-            return <MenuGroup key={group.name} {...props} name={group.name} active={current===group.name}
+            return <MenuGroup key={group.name} {...props} name={group.name} icon={group.icon} active={current===group.name}
               open={open} toggle={()=>setExpanded(open?null:group.name)}/>;
           }
           return <div key={group.name} className="mb-5">
@@ -64,16 +64,16 @@ function MenuLinks({items,collapsed,close,hidden=false}) {
   </div>;
 }
 
-function MenuGroup({name,items,collapsed,close,active,open,toggle}) {
-  const Icon=name==='Sales'?BriefcaseBusiness:Settings;
-  const id=name.toLowerCase()+'-menu';
+function MenuGroup({name,icon,items,collapsed,close,active,open,toggle}) {
+  const Icon=icon||(name==='Sales'?BriefcaseBusiness:Settings);
+  const id=name.toLowerCase().replaceAll(' ','-')+'-menu';
   return <div className="sidebar-group -mt-4 mb-5">
     <button type="button" aria-label={name} title={name} aria-controls={id} aria-expanded={open}
       onClick={toggle}
       className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-xs font-semibold hover:bg-white/10 focus-visible:outline-white ${active?'text-white bg-white/10':'text-emerald-50/85'} ${collapsed?'lg:justify-center lg:px-0 lg:gap-0':''}`}>
-      <Icon size={17} strokeWidth={1.8}/>
+      <Icon size={17} strokeWidth={1.8} className="shrink-0"/>
       <span className={`flex-1 text-left ${collapsed?'lg:hidden':''}`}>{name}</span>
-      <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${open?'rotate-180':''}`}/>
+      <ChevronDown size={14} className={`shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open?'rotate-180':''}`}/>
     </button>
     <div id={id} aria-hidden={!open}
       className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open?'grid-rows-[1fr] opacity-100':'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
