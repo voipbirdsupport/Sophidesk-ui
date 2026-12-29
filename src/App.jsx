@@ -12,6 +12,7 @@ import TicketDetail from './pages/TicketDetail';
 import Reminders from './pages/Reminders';
 import Todos from './pages/Todos';
 import Employees from './pages/Employees';
+import EmployeePayroll from './pages/EmployeePayroll';
 import Attendance from './pages/Attendance';
 import WorkspaceModules from './pages/WorkspaceModules';
 import {FeatureGate,WorkspaceFeaturesProvider} from './features/WorkspaceFeatures';
@@ -53,6 +54,7 @@ export default function App(){
         <Route path="reminders" element={guard(<Reminders/>,['TICKETS:READ','TASKS:READ'])}/>
         <Route path="todos" element={<Todos/>}/>
         <Route path="employees" element={guard(<FeatureGate code="EMPLOYEES"><Employees/></FeatureGate>,[],true)}/>
+        <Route path="leave-payroll" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll/></FeatureGate>}/>
         <Route path="attendance" element={<FeatureGate code="ATTENDANCE"><Attendance/></FeatureGate>}/>
         <Route path="workspace-modules" element={guard(<WorkspaceModules/>,[],true)}/>
         <Route path="assist" element={guard(<Assist/>,['TICKETS:READ'])}/>
