@@ -1,4 +1,4 @@
-import {useId,useState} from 'react';
+import {useEffect,useId,useState} from 'react';
 import {ChevronDown,Coins,Eye,FileText,Pencil,Plus,Trash2,Landmark} from 'lucide-react';
 import api from '../services/apiClient';
 import {del,get,post,put} from '../services/helpers';
@@ -11,7 +11,7 @@ import RecordEditor from '../reusable/RecordEditor';
 import DataTable from '../reusable/DataTable';
 import Modal,{ConfirmModal} from '../reusable/Modal';
 import uaeBanks from '../data/uaeBanks.json';
-import {dubaiInput} from '../utils/format';
+import {dubaiInput,initials} from '../utils/format';
 
 const profileFields=[
   ['name','Full name',150],['email','Email',254,'email'],['phone','Phone',60,'tel']
@@ -82,19 +82,33 @@ function DepartmentPicker({value,onChange}){
   </div>;
 }
 
+const maxPhotoSize=2*1024*1024;
+
+function encodePhoto(file){
+  if(file.size>maxPhotoSize||!file.size)throw new Error('Choose a photo up to 2 MB.');
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(new Error('Could not read the photo.'));
+    reader.onabort=()=>reject(new Error('Photo upload was cancelled.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 function EmployeeEditor({row,close,saved}){
   const users=useQuery(signal=>get('/employees/users',undefined,signal),'employee-user-options');
   const initial=Object.fromEntries(Object.entries({...blank,...row?.details}).map(([key,value])=>[key,value??'']));
   const options=(users.data||[]).map(u=>({value:u.id,label:u.name}));
   if(row?.details.userId&&!options.some(o=>o.value===row.details.userId))options.push({value:row.details.userId,label:'Current linked account'});
   return <RecordEditor title={row?'Edit employee':'Add employee'} wide initial={initial} onClose={close} onDone={saved}
-    onSave={form=>{
-      const {bankName,accountHolder,iban,...details}=form;
+    onSave={async form=>{
+      const {bankName,accountHolder,iban,photo,...details}=form;
       const bankDetails=bankName||accountHolder.trim()||iban.trim()?{bank:bankName,accountHolder,iban}:null;
       if(bankDetails&&(!bankName||!accountHolder.trim()||!iban.trim()))throw new Error('Provide the bank, account holder and IBAN together.');
       const body={...details,bankDetails,name:form.name.trim(),email:form.email||null,userId:form.userId||null,
         exitedOn:form.exitedOn||null,salary:form.salary===''?null:form.salary,currency:form.currency.trim().toUpperCase()};
       if(!body.name)throw new Error('Enter an employee name.');
+      if(photo)body.photo=await encodePhoto(photo);
       return row?put(`/employees/${row.id}?version=${row.version}`,body):post('/employees',body);
     }}
     render={(form,set,setForm)=><>
@@ -108,7 +122,7 @@ function EmployeeEditor({row,close,saved}){
                 setForm(current=>{
                   const previous=users.data?.find(user=>user.id===current.userId);
                   const next={...current,userId};
-                  for(const field of ['name','email','department']){
+                  for(const field of ['name','email','phone','department']){
                     if(!current[field]||(!row&&previous?.[field]===current[field]))next[field]=account?.[field]||'';
                   }
                   return next;
@@ -127,6 +141,10 @@ function EmployeeEditor({row,close,saved}){
         <Field label="Currency" required><Input required maxLength={3} minLength={3} value={form.currency} onChange={e=>set('currency',e.target.value.toUpperCase())}/></Field>
       </div>
       {users.error&&<ErrorState error={users.error} onRetry={users.reload}/>}
+      <Field label="Employee photo" hint={row?'Choose a PNG or JPEG up to 2 MB to replace the current photo.':'Optional. PNG or JPEG, up to 2 MB.'}>
+        <Input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+          onChange={event=>set('photo',event.target.files?.[0]||null)}/>
+      </Field>
       <section className="space-y-3 rounded-lg border border-slate-200 p-3">
         <h3 className="font-semibold">Bank details</h3>
         {row&&<p className="text-sm text-slate-500">Fill in all three fields to replace the saved bank details.</p>}
@@ -234,6 +252,24 @@ function Documents({row,close}){
   </Modal>;
 }
 
+function EmployeePhoto({id,name}){
+  const query=useQuery(signal=>api.get(`/employees/${id}/photo`,{responseType:'blob',signal})
+    .then(response=>response.data),`employee-photo:${id}`);
+  const [url,setUrl]=useState('');
+  useEffect(()=>{
+    const next=query.data?.size?URL.createObjectURL(query.data):'';
+    setUrl(next);
+    return ()=>{if(next)URL.revokeObjectURL(next);};
+  },[query.data]);
+  return <div className="mb-5">
+    {url?<img src={url} alt={`Photo of ${name}`} className="h-24 w-24 rounded-xl border border-slate-200 object-cover"
+      onError={()=>setUrl('')}/>
+      :<div className="grid h-24 w-24 place-items-center rounded-xl bg-brand-50 text-2xl font-semibold text-brand-700" aria-hidden="true">
+        {initials(name)}
+      </div>}
+  </div>;
+}
+
 function EmployeeDetails({row,close,showBank}){
   const details=row.details;
   const fields=[
@@ -244,6 +280,7 @@ function EmployeeDetails({row,close,showBank}){
     ['Notes',details.notes],
   ];
   return <Modal title={details.name} onClose={close}>
+    <EmployeePhoto id={row.id} name={details.name}/>
     <dl className="grid gap-4 sm:grid-cols-2">
       {fields.map(([name,value])=><div key={name} className={name==='Notes'?'sm:col-span-2':''}>
         <dt className="text-sm font-semibold">{name}</dt>
