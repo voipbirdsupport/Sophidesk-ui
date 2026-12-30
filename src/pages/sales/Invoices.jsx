@@ -1,5 +1,5 @@
 import {Banknote,CalendarClock,CalendarRange,AlarmClock,Hourglass} from 'lucide-react';
-import {Actions,Navigator} from './SalesActions';
+import {Actions,Navigator,salesBulkDelete} from './SalesActions';
 import SalesEmail from './SalesEmail';
 import {useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -176,7 +176,7 @@ export default function Invoices(){
       {create&&<Button icon={Plus} onClick={()=>edit({id:null})}>New invoice</Button>}
     </PageHeader>
     {q.data&&!q.error&&<Receivables rows={q.data}/>}
-    <Directory actions={r=><Actions kind="invoices" row={r} label={invoiceNo(r.number)} view={()=>show(r.id)} edit={()=>requestEdit(r.id)} removed={q.reload}/>} query={q} columns={columns} placeholder="Search customer, invoice or order" empty="No invoices yet"
+    <Directory bulkDelete={can('SALES_DOCUMENTS:DELETE')?salesBulkDelete('invoices',r=>invoiceNo(r.number)):undefined} actions={r=><Actions kind="invoices" row={r} label={invoiceNo(r.number)} view={()=>show(r.id)} edit={()=>requestEdit(r.id)} removed={q.reload}/>} query={q} columns={columns} placeholder="Search customer, invoice or order" empty="No invoices yet"
       filter={(r,s)=>(filter==='All'||status(r)===filter.toUpperCase())&&[r.customer,r.reference,invoiceNo(r.number)].join(' ').toLowerCase().includes(s)}
       extra={<Choice aria-label="Invoice status" values={['All','Draft','Sent','Partial','Overdue','Paid']} value={filter} onChange={e=>select(e.target.value)}/>}/>
   </>;

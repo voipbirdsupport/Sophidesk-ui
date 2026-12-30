@@ -51,7 +51,7 @@ export default function Inventory() {
     <PageHeader eyebrow="Sales" title="Inventory" description="Products and their selling rates.">
       {create&&<Button icon={Plus} onClick={()=>setEditing({product:'',currency:'AED',rate:''})}>Add item</Button>}
     </PageHeader>
-    <DataTable query={query} pager={pager} columns={columns}
+    <DataTable bulkDelete={remove?{remove:row=>inventory.remove(row),label:row=>row.name||row.product,detail:'Selected inventory items will be deleted. Referenced items are protected.'}:undefined} query={query} pager={pager} columns={columns}
       actions={row=><>
         <IconButton title={'View '+row.product} icon={Eye} onClick={()=>inspect(row)}/>
         {update&&<IconButton title={'Edit '+row.product} icon={Pencil} onClick={()=>setEditing(row)}/>}

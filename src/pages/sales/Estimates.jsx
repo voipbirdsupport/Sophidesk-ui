@@ -1,4 +1,4 @@
-import {Actions,Navigator} from './SalesActions';
+import {Actions,Navigator,salesBulkDelete} from './SalesActions';
 import SalesEmail from './SalesEmail';
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
@@ -53,7 +53,7 @@ export default function Estimates(){
     <PageHeader eyebrow="Sales" title="Estimates" description="Prepare quotes and track customer decisions.">
       {create&&<Button icon={Plus} onClick={()=>edit(true)}>New estimate</Button>}
     </PageHeader>
-    <Directory actions={r=><Actions kind="estimates" row={r} label={number(r.number)} view={()=>show(r.id)} edit={()=>requestEdit(r.id)} removed={list.reload}/>} query={list} columns={columns} empty="No estimates yet" placeholder="Search customer, number or reference"
+    <Directory bulkDelete={can('SALES_DOCUMENTS:DELETE')?salesBulkDelete('estimates',r=>number(r.number)):undefined} actions={r=><Actions kind="estimates" row={r} label={number(r.number)} view={()=>show(r.id)} edit={()=>requestEdit(r.id)} removed={list.reload}/>} query={list} columns={columns} empty="No estimates yet" placeholder="Search customer, number or reference"
       filter={(r,s)=>match(r,s)&&(status==='All'||status.toUpperCase()===r.status)}
       extra={<Choice aria-label="Filter by status" values={['All','Draft','Sent','Accepted','Declined','Invoiced']} value={status} onChange={e=>filter(e.target.value)}/>}/>
   </>;

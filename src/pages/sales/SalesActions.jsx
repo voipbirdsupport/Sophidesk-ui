@@ -6,20 +6,42 @@ import {useAuth} from '../../auth/AuthProvider';
 import {useMutation} from '../../hooks/useMutation';
 import {del} from '../../services/helpers';
 
+function draftRecord(kind,row){
+  return kind==='customers'||(kind==='estimates'?row.status==='DRAFT':!row.sent);
+}
+
+function deletionReason(kind,row){
+  if(!draftRecord(kind,row))return 'Issued records are locked';
+  if(kind==='invoices'&&(row.source||row.estimate))return 'Linked to an estimate';
+  return '';
+}
+
+function deleteRecord(kind,row){
+  return del(`/sales/${kind}/${row.id}?version=${row.version}`);
+}
+
+export function salesBulkDelete(kind,label){
+  return {
+    canDelete:row=>!deletionReason(kind,row),
+    remove:row=>deleteRecord(kind,row),
+    label,
+    detail:'Selected records will be deleted permanently. Issued or linked records are protected.',
+  };
+}
+
 export function Actions({kind,row,label,view,edit,removed}){
   const {can}=useAuth();
   const [open,confirm]=useState(false);
   const mutation=useMutation();
-  const draft=kind==='customers'||(kind==='estimates'?row.status==='DRAFT':!row.sent);
-  const linked=kind==='invoices'&&(row.source||row.estimate);
-  const reason=!draft?'Issued records are locked':linked?'Linked to an estimate':'';
+  const draft=draftRecord(kind,row);
+  const reason=deletionReason(kind,row);
   return <div className="inline-flex items-center gap-1">
     {view&&<IconButton title={'View '+label} icon={Eye} onClick={view}/>}
     {edit&&can('SALES_DOCUMENTS:UPDATE')&&<IconButton title={draft?'Edit '+label:'Only drafts can be edited'} disabled={!draft} icon={Pencil} onClick={edit}/>}
     {can('SALES_DOCUMENTS:DELETE')&&<IconButton title={reason||'Delete '+label} disabled={!!reason} icon={Trash2} onClick={()=>{mutation.clear();confirm(true)}}/>}
     {open&&<ConfirmModal title={'Delete '+label+'?'} detail="This action is permanent. Linked records are protected."
       confirmText="Delete" busy={mutation.busy} error={mutation.error} onClose={()=>confirm(false)}
-      onConfirm={()=>mutation.run(()=>del('/sales/'+kind+'/'+row.id+'?version='+row.version),()=>{confirm(false);removed()},'Record deleted')}/>}
+      onConfirm={()=>mutation.run(()=>deleteRecord(kind,row),()=>{confirm(false);removed()},'Record deleted')}/>}
   </div>;
 }
 

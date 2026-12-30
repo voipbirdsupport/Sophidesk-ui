@@ -22,13 +22,13 @@ export function Fields({value,set,fields}){
 export function Section({title,children,action}){
   return <Panel><SectionTitle title={title}>{action}</SectionTitle><div className="space-y-4 p-4 sm:p-5">{children}</div></Panel>;
 }
-export function Directory({query,columns,placeholder,empty,filter,actions,extra}){
+export function Directory({query,columns,placeholder,empty,filter,actions,extra,bulkDelete}){
   const [search,setSearch]=useState('');
   const pager=usePage();
   const list=(query.data||[]).filter(row=>filter(row,search.trim().toLowerCase()));
   const {page,size}=pager;
   const data={content:list.slice(page*size,(page+1)*size),totalElements:list.length,totalPages:Math.ceil(list.length/size),page,size};
   return <DataTable query={{...query,data:query.data?data:null}} columns={columns} pager={pager}
-    actions={actions} emptyTitle={search?'No matches':empty} emptyDetail={search?'Try a shorter search.':'New records will appear here.'}
+    actions={actions} bulkDelete={bulkDelete} emptyTitle={search?'No matches':empty} emptyDetail={search?'Try a shorter search.':'New records will appear here.'}
     toolbar={<><SearchInput className="flex-1 min-w-[12rem]" value={search} onChange={v=>{setSearch(v);pager.reset()}} placeholder={placeholder}/>{extra}</>}/>;
 }

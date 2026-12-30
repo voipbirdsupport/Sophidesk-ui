@@ -3,7 +3,7 @@ import {Plus,Pencil,Trash2,Copy} from 'lucide-react';
 import {useAuth} from '../../auth/AuthProvider';
 import {useQuery} from '../../hooks/useQuery';
 import {PageHeader,Button,IconButton,Field,Textarea,QueryState} from '../../reusable/UI';
-import {Actions} from './SalesActions';
+import {Actions,salesBulkDelete} from './SalesActions';
 import RecordEditor from '../../reusable/RecordEditor';
 import {customers,detail,save} from '../../services/sales';
 import {Fields,Directory,currencies,linkStyle} from './SalesUI';
@@ -87,7 +87,7 @@ export default function Customers(){
     <PageHeader eyebrow="Sales" title="Customers" description="Billing profiles and contact people.">
       {can('SALES_DOCUMENTS:CREATE')&&<Button icon={Plus} onClick={()=>open({id:''})}>New customer</Button>}
     </PageHeader>
-    <Directory query={q} columns={[{...columns[0],render:r=><button className={linkStyle} onClick={()=>open({id:r.id,view:true})}>{r.name}</button>},...columns.slice(1)]}
+    <Directory bulkDelete={can('SALES_DOCUMENTS:DELETE')?salesBulkDelete('customers',r=>r.name):undefined} query={q} columns={[{...columns[0],render:r=><button className={linkStyle} onClick={()=>open({id:r.id,view:true})}>{r.name}</button>},...columns.slice(1)]}
       placeholder="Search names, companies, email or phone" empty="No customers yet"
       filter={(r,s)=>[r.name,r.company,r.email,r.phone,r.mobile].join(' ').toLowerCase().includes(s)}
       actions={r=><Actions kind="customers" row={r} label={r.name} view={()=>open({id:r.id,view:true})} edit={()=>open({id:r.id})} removed={q.reload}/>}/>
