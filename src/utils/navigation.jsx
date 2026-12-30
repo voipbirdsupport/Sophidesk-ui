@@ -1,12 +1,12 @@
 
 import {Clock,ContactRound,ListTodo,Monitor,Settings,Package,Contact,FileText,Receipt,LayoutDashboard,Inbox,Ticket,CalendarClock,ChartNoAxesCombined,Users,ShieldCheck,Boxes,Building2,PlugZap,ScrollText,BarChart3,Bot} from 'lucide-react';
-export const navGroups=[{name:'Workspace',items:[{path:'/',title:'Dashboard',icon:LayoutDashboard},{path:'/inbox',title:'Omnichannel inbox',icon:Inbox,permissions:['INBOX:READ','TICKETS:READ']},{path:'/tickets',title:'Tickets',icon:Ticket,permissions:['TICKETS:READ']},{path:'/assist',title:'Assist',icon:Monitor,permissions:['TICKETS:READ']},{path:'/reminders',title:'Task reminders',icon:CalendarClock,permissions:['TICKETS:READ','TASKS:READ']},{path:'/todos',title:'To-do',icon:ListTodo},{path:'/reports',title:'Agent performance',icon:BarChart3,permissions:['AGENT_PERFORMANCE:READ']}]},{name:'People',items:[
-  {path:'/my-payroll',title:'My Payroll',icon:Receipt,agentOnly:true,feature:'EMPLOYEES'},
-  {path:'/my-leave',title:'My Leave',icon:CalendarClock,agentOnly:true,feature:'EMPLOYEES'},
-  {path:'/attendance',title:'Attendance',icon:Clock,feature:'ATTENDANCE'},
+export const navGroups=[{name:'Workspace',items:[{path:'/',title:'Dashboard',icon:LayoutDashboard},{path:'/inbox',title:'Omnichannel inbox',icon:Inbox,permissions:['INBOX:READ','TICKETS:READ']},{path:'/tickets',title:'Tickets',icon:Ticket,permissions:['TICKETS:READ']},{path:'/assist',title:'Assist',icon:Monitor,permissions:['TICKETS:READ','ASSIST:READ']},{path:'/reminders',title:'Task reminders',icon:CalendarClock,permissions:['TICKETS:READ','TASKS:READ']},{path:'/todos',title:'To-do',icon:ListTodo,permissions:['TODOS:READ']},{path:'/reports',title:'Agent performance',icon:BarChart3,permissions:['AGENT_PERFORMANCE:READ']}]},{name:'People',items:[
+  {path:'/my-payroll',title:'My Payroll',icon:Receipt,agentOnly:true,permissions:['EMPLOYEE_SELF:READ'],feature:'EMPLOYEES'},
+  {path:'/my-leave',title:'My Leave',icon:CalendarClock,agentOnly:true,permissions:['EMPLOYEE_SELF:READ'],feature:'EMPLOYEES'},
+  {path:'/attendance',title:'Attendance',icon:Clock,anyPermission:['ATTENDANCE:READ','ATTENDANCE_REVIEW:READ'],feature:'ATTENDANCE'},
 ]},{name:'Employee Management',icon:ContactRound,feature:'EMPLOYEES',items:[
-  {path:'/employees',title:'Employees',icon:Users,admin:true},
-  {path:'/payroll',title:'Payroll',icon:Receipt,admin:true},
+  {path:'/employees',title:'Employees',icon:Users,permissions:['EMPLOYEES:READ']},
+  {path:'/payroll',title:'Payroll',icon:Receipt,permissions:['PAYROLL:READ']},
   {path:'/leave',title:'Leave',icon:CalendarClock,permissions:['LEAVE_REVIEW:READ']},
 ]},{name:'Sales',feature:'SALES',items:[
   {path:'/sales/inventory',title:'Inventory',icon:Package,permissions:['INVENTORY:READ']},

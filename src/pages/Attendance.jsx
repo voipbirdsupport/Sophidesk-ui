@@ -1,10 +1,11 @@
 import {useEffect,useState} from 'react';
-import {Clock,RefreshCw,Settings} from 'lucide-react';
+import {Clock,MapPin,Pencil,RefreshCw,Settings} from 'lucide-react';
+import {useOutletContext} from 'react-router-dom';
 import {useAuth} from '../auth/AuthProvider';
 import {useQuery} from '../hooks/useQuery';
 import {useMutation} from '../hooks/useMutation';
 import {get,post,put} from '../services/helpers';
-import {Button,ErrorState,Field,Input,PageHeader,Panel,QueryState,Select} from '../reusable/UI';
+import {Button,ErrorState,Field,IconButton,Input,PageHeader,Panel,QueryState,Select,Textarea} from '../reusable/UI';
 import DataTable from '../reusable/DataTable';
 import Modal from '../reusable/Modal';
 import RecordEditor from '../reusable/RecordEditor';
@@ -28,16 +29,22 @@ function locate(){
 }
 
 function OfficeEditor({office,close,saved}){
-  return <RecordEditor title="Office hours" description="Gulf Standard Time. An end time earlier than the start time means the office closes the next day."
-    initial={{opensAt:time(office.opensAt),closesAt:time(office.closesAt)}} onClose={close} onDone={saved}
-    onSave={form=>put('/attendance/office',form)}
-    render={(form,set)=><div className="grid grid-cols-2 gap-3">
+  return <RecordEditor title="Office hours and location"
+    description="Times are in GST. For forgotten clock-outs, work time is capped at office closing time or midnight, whichever comes first."
+    initial={{opensAt:time(office.opensAt),closesAt:time(office.closesAt),latitude:office.latitude??'',
+      longitude:office.longitude??'',radiusMeters:office.radiusMeters??150}} onClose={close} onDone={saved}
+    onSave={form=>put('/attendance/office',{...form,latitude:form.latitude===''?null:Number(form.latitude),
+      longitude:form.longitude===''?null:Number(form.longitude)})}
+    render={(form,set)=><div className="grid gap-3 sm:grid-cols-2">
       <Field label="Office opens" required><Input required type="time" value={form.opensAt} onChange={e=>set('opensAt',e.target.value)}/></Field>
       <Field label="Office closes" required><Input required type="time" value={form.closesAt} onChange={e=>set('closesAt',e.target.value)}/></Field>
+      <Field label="Office latitude"><Input type="number" min="-90" max="90" step="any" value={form.latitude} onChange={e=>set('latitude',e.target.value)}/></Field>
+      <Field label="Office longitude"><Input type="number" min="-180" max="180" step="any" value={form.longitude} onChange={e=>set('longitude',e.target.value)}/></Field>
+      <Field label="Office radius (meters)" required><Input type="number" required min="10" max="10000" value={form.radiusMeters} onChange={e=>set('radiusMeters',e.target.value)}/></Field>
     </div>}/>;
 }
 
-function ClockPanel({data,reload}){
+function ClockPanel({data,reload,canClock}){
   const mutation=useMutation();
   const [fresh,setFresh]=useState(null);
   const [now,setNow]=useState(Date.now);
@@ -69,20 +76,22 @@ function ClockPanel({data,reload}){
     </div>
     {!data.linked&&<p className="text-sm text-slate-600">Ask a Super Admin to link your Sophidesk account to an employee record.</p>}
     {data.linked&&!data.eligible&&!onDuty&&<p className="text-sm text-slate-600">Your employment record is outside its active dates.</p>}
+    {data.approvedLeave&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">You have approved leave today. Clock-in is unavailable.</p>}
     {data.linked&&(data.eligible||onDuty)&&<>
       {(onDuty||fresh)&&<dl className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg bg-slate-50 p-3"><dt className="text-sm text-slate-500">Worked time</dt><dd className="font-semibold tabular-nums">{duration(elapsedWork)}</dd></div>
         <div className="rounded-lg bg-slate-50 p-3"><dt className="text-sm text-slate-500">Break time</dt><dd className="font-semibold tabular-nums">{duration(elapsedBreak)}</dd></div>
       </dl>}
-      <p className="text-sm text-slate-600">Each action requests your current location. Location is shared with your Super Admin for attendance reporting.</p>
+      {open?.shift.status==='ABSENT'&&<p className="text-sm text-amber-800">{open.shift.statusReason||'Marked absent'}</p>}
+      {canClock&&<p className="text-sm text-slate-600">Clock-in after the 30-minute grace period is marked Absent. Your clock actions share your location with authorized attendance reviewers.</p>}
       {mutation.error&&<ErrorState error={mutation.error}/>}
-      <div className="flex flex-wrap gap-2">
-        {!onDuty&&<Button icon={Clock} disabled={mutation.busy} onClick={()=>act('CLOCK_IN')}>Clock in</Button>}
+      {canClock&&<div className="flex flex-wrap gap-2">
+        {!onDuty&&<Button icon={Clock} disabled={mutation.busy||data.approvedLeave} onClick={()=>act('CLOCK_IN')}>Clock in</Button>}
         {onDuty&&<>
           <Button disabled={mutation.busy} onClick={()=>act(onBreak?'RESUME':'BREAK')}>{onBreak?'Resume work':'Start break'}</Button>
           <Button variant="secondary" disabled={mutation.busy} onClick={()=>act('CLOCK_OUT')}>Clock out</Button>
         </>}
-      </div>
+      </div>}
     </>}
   </Panel>;
 }
@@ -121,18 +130,23 @@ function EmployeeTimeRanking({rows,order,setOrder}){
     ]}/>;
 }
 
+const workLocation={IN_OFFICE:'In Office',OUT_OF_OFFICE:'Out of Office',UNKNOWN:'Unknown'};
 const shiftColumns=[
   {key:'employee',label:'Employee',render:row=><strong>{row.shift.employee}</strong>},
   {key:'startedAt',label:'Clock in (GST)',render:row=>dateTime(row.shift.startedAt)},
-  {key:'endedAt',label:'Clock out (GST)',render:row=>row.shift.endedAt?dateTime(row.shift.endedAt):'In progress'},
+  {key:'endedAt',label:'Clock out (GST)',render:row=>row.shift.endedAt?<>{dateTime(row.shift.endedAt)}{row.shift.autoClosedAt&&<span className="block text-xs text-slate-500">Auto clock-out</span>}</>:'In progress'},
   {key:'workedSeconds',label:'Worked',cellClass:'tabular-nums',render:row=>duration(row.workedSeconds)},
   {key:'breakSeconds',label:'Break',cellClass:'tabular-nums',render:row=>duration(row.breakSeconds)},
+  {key:'status',label:'Status',render:row=><span title={row.shift.statusReason||undefined}
+    className={row.shift.status==='ABSENT'?'font-semibold text-red-700':'font-semibold text-emerald-700'}>{label(row.shift.status)}</span>},
+  {key:'location',label:'Clock-in location',render:row=>workLocation[row.shift.officeLocation]||'Unknown'},
 ];
 
-function Reports(){
+function Reports({canManage}){
   const [dates,setDates]=useState(()=>({from:today().slice(0,7)+'-01',to:today()}));
   const [filter,setFilter]=useState('');
   const [selected,setSelected]=useState(null);
+  const [statusEditor,setStatusEditor]=useState(null);
   const [view,setView]=useState('employees');
   const [order,setOrder]=useState('most');
   const fromMs=Date.parse(dates.from),toMs=Date.parse(dates.to);
@@ -165,34 +179,72 @@ function Reports(){
         ?<EmployeeTimeRanking rows={rows} order={order} setOrder={setOrder}/>
         :<DataTable columns={shiftColumns} rows={rows.map(row=>({...row,id:row.shift.id}))}
           emptyTitle="No matching shifts" emptyDetail="Choose another date range or clear the employee filter."
-          actions={row=><Button variant="secondary" onClick={()=>setSelected(row)}>Locations</Button>}/>}
+          actions={row=><>
+            {row.events.length>0&&<IconButton icon={MapPin} title="View attendance map" onClick={()=>setSelected(row)}/>}
+            {canManage&&<IconButton icon={Pencil} title="Change attendance status" onClick={()=>setStatusEditor(row)}/>}
+          </>}/>}
     </QueryState>}
+    {statusEditor&&<RecordEditor title={`Attendance status · ${statusEditor.shift.employee}`}
+      initial={{status:statusEditor.shift.status||'PRESENT',reason:''}}
+      onClose={()=>setStatusEditor(null)} onDone={query.reload}
+      onSave={form=>put(`/attendance/shifts/${statusEditor.shift.id}/status`,form)}
+      render={(form,set)=><>
+        <Field label="Status"><Select options={[{value:'PRESENT',label:'Present'},{value:'ABSENT',label:'Absent'}]}
+          value={form.status} onChange={e=>set('status',e.target.value)}/></Field>
+        <Field label="Reason" required><Textarea required maxLength={500} value={form.reason} onChange={e=>set('reason',e.target.value)}/></Field>
+      </>}/>}
     {selected&&<ShiftLocations row={selected} close={()=>setSelected(null)}/>}
   </section>;
 }
 
 function ShiftLocations({row:{shift,events},close}){
+  const [index,setIndex]=useState(0);
+  const point=events[index];
+  const mapUrl=point?new URL('https://www.openstreetmap.org/export/embed.html'):null;
+  if(mapUrl){
+    const delta=.004;
+    const {latitude,longitude}=point;
+    mapUrl.search=new URLSearchParams({
+      bbox:[Math.max(-180,longitude-delta),Math.max(-85,latitude-delta),Math.min(180,longitude+delta),Math.min(85,latitude+delta)].join(','),
+      marker:`${latitude},${longitude}`,layer:'mapnik',
+    });
+  }
   return <Modal title={`Shift locations · ${shift.employee}`} description={dateTime(shift.startedAt)} onClose={close}>
-    <p className="mb-3 text-sm">Office hours {time(shift.officeOpens)}–{time(shift.officeCloses)} GST</p>
-    <ul className="divide-y divide-slate-100">
-      {events.map((event,index)=><li key={index} className="space-y-1 py-2 text-sm">
-        <p className="font-medium">{label(event.action)} · {dateTime(event.at)}</p>
-        <p className="break-words text-slate-600">Lat {event.latitude.toFixed(6)}, Lon {event.longitude.toFixed(6)} · ±{Math.round(event.accuracy)} m</p>
-      </li>)}
-    </ul>
+    <div className="space-y-3">
+      {point&&<>
+        <Field label="Attendance event">
+          <Select options={events.map((event,i)=>({value:String(i),label:`${label(event.action)} · ${dateTime(event.at)}`}))}
+            value={String(index)} onChange={e=>setIndex(Number(e.target.value))}/>
+        </Field>
+        {Math.abs(point.latitude)<85&&<iframe title="Attendance location map" src={mapUrl.href}
+          referrerPolicy="no-referrer" className="h-64 w-full rounded-lg border border-slate-200"/>}
+        <p className="break-words text-sm text-slate-600">Lat {point.latitude.toFixed(6)}, Lon {point.longitude.toFixed(6)} · ±{Math.round(point.accuracy)} m</p>
+      </>}
+      {shift.autoClosedAt&&<p className="text-sm text-slate-600">Auto clock-out processed for {dateTime(shift.autoClosedAt)} GST.</p>}
+      {shift.statusReason&&<p className="break-words text-sm text-slate-600">{shift.statusReason}</p>}
+    </div>
   </Modal>;
 }
 
 export default function Attendance(){
-  const {admin}=useAuth();
-  const query=useQuery(signal=>get('/attendance/me',undefined,signal),'my-attendance');
+  const {can}=useAuth();
+  const {attendance}=useOutletContext();
+  const self=can('ATTENDANCE:READ');
+  const review=can('ATTENDANCE_REVIEW:READ');
+  const canManage=can('ATTENDANCE_REVIEW:READ','ATTENDANCE_REVIEW:UPDATE');
+  const office=useQuery(signal=>get('/attendance/office',undefined,signal),'attendance-office',canManage&&!self);
+  const settingsData=self?attendance.data?.office:office.data;
   const [settings,setSettings]=useState(false);
   return <div className="space-y-4">
-    <PageHeader title="Attendance" description="Clock in and log breaks.">
-      {admin&&query.data&&<Button icon={Settings} onClick={()=>setSettings(true)}>Office hours</Button>}
+    <PageHeader title="Attendance" description={self?'Clock in and log breaks.':'Review recorded employee attendance.'}>
+      {canManage&&settingsData&&<Button icon={Settings} onClick={()=>setSettings(true)}>Office settings</Button>}
     </PageHeader>
-    <QueryState query={query}>{query.data&&<ClockPanel data={query.data} reload={query.reload}/>}</QueryState>
-    {admin&&<Reports/>}
-    {settings&&query.data&&<OfficeEditor office={query.data.office} close={()=>setSettings(false)} saved={query.reload}/>}
+    {self&&<QueryState query={attendance}>{attendance.data&&<ClockPanel data={attendance.data}
+      reload={attendance.reload} canClock={can('ATTENDANCE:CREATE')}/>}</QueryState>}
+    {office.error&&<ErrorState error={office.error} onRetry={office.reload}/>}
+    {review&&<Reports canManage={canManage}/>}
+    {!self&&!review&&<p className="text-sm text-slate-600">Attendance access is required.</p>}
+    {settings&&settingsData&&<OfficeEditor office={settingsData} close={()=>setSettings(false)}
+      saved={()=>{office.reload();attendance.reload();}}/>}
   </div>;
 }

@@ -52,16 +52,16 @@ export default function App(){
         <Route path="tickets" element={guard(<Tickets/>,['TICKETS:READ'])}/>
         <Route path="tickets/:id" element={guard(<TicketDetail/>,['TICKETS:READ'])}/>
         <Route path="reminders" element={guard(<Reminders/>,['TICKETS:READ','TASKS:READ'])}/>
-        <Route path="todos" element={<Todos/>}/>
-        <Route path="employees" element={guard(<FeatureGate code="EMPLOYEES"><Employees/></FeatureGate>,[],true)}/>
+        <Route path="todos" element={guard(<Todos/>,['TODOS:READ'])}/>
+        <Route path="employees" element={guard(<FeatureGate code="EMPLOYEES"><Employees/></FeatureGate>,['EMPLOYEES:READ'])}/>
         <Route path="leave-payroll" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll/></FeatureGate>}/>
-        <Route path="payroll" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="pay"/></FeatureGate>,[],true)}/>
+        <Route path="payroll" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="pay"/></FeatureGate>,['PAYROLL:READ'])}/>
         <Route path="leave" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="leave"/></FeatureGate>,['LEAVE_REVIEW:READ'])}/>
-        <Route path="my-payroll" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll view="myPayroll"/></FeatureGate>}/>
-        <Route path="my-leave" element={<FeatureGate code="EMPLOYEES"><EmployeePayroll view="myLeave"/></FeatureGate>}/>
+        <Route path="my-payroll" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="myPayroll"/></FeatureGate>,['EMPLOYEE_SELF:READ'])}/>
+        <Route path="my-leave" element={guard(<FeatureGate code="EMPLOYEES"><EmployeePayroll view="myLeave"/></FeatureGate>,['EMPLOYEE_SELF:READ'])}/>
         <Route path="attendance" element={<FeatureGate code="ATTENDANCE"><Attendance/></FeatureGate>}/>
         <Route path="workspace-modules" element={guard(<WorkspaceModules/>,[],true)}/>
-        <Route path="assist" element={guard(<Assist/>,['TICKETS:READ'])}/>
+        <Route path="assist" element={guard(<Assist/>,['TICKETS:READ','ASSIST:READ'])}/>
         <Route path="reports" element={guard(<Reports/>,['AGENT_PERFORMANCE:READ'])}/>
         <Route path="sales/settings" element={guard(<FeatureGate code="SALES"><SalesSettings/></FeatureGate>,[],true)}/>
         <Route path="sales/inventory" element={guard(<FeatureGate code="SALES"><Inventory/></FeatureGate>,['INVENTORY:READ'])}/>

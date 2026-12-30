@@ -95,7 +95,7 @@ function TableSearch({table,placeholder}){
 const leaveSearch=row=>[row.name,leaveKinds[row.kind],row.status,row.note,row.startsOn,row.endsOn].join(' ');
 
 function MyWorkspace({view}){
-  const {user}=useAuth();
+  const {user,can}=useAuth();
   const query=useQuery(signal=>get(`${path}/me`,undefined,signal),`payroll-self:${user.id}`,true,30000);
   const [open,setOpen]=useState(false);
   const table=useTableRows(query.data?.leave||[],leaveSearch);
@@ -104,7 +104,7 @@ function MyWorkspace({view}){
       {view==='myLeave'&&<DataTable rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} columns={leaveColumns}
         toolbar={<div className="flex w-full flex-wrap items-center justify-between gap-3">
           <TableSearch table={table} placeholder="Search my leave requests"/>
-          <Button icon={Plus} onClick={()=>setOpen(true)}>Request leave</Button>
+          {can('EMPLOYEE_SELF:CREATE')&&<Button icon={Plus} onClick={()=>setOpen(true)}>Request leave</Button>}
         </div>}
         emptyTitle="No leave requests" emptyDetail="Your requests and approval status will appear here."/>}
       {view==='myPayroll'&&<Earnings rows={query.data.earnings}/>}
@@ -172,7 +172,7 @@ function PayrollMonth({month,onChange}){
   </div>;
 }
 
-function PayRun({query,month,setMonth}){
+function PayRun({query,month,setMonth,canRun}){
   const [edits,setEdits]=useState({});
   const [run,setRun]=useState(null);
   const future=month>today().slice(0,7);
@@ -190,7 +190,7 @@ function PayRun({query,month,setMonth}){
   });
   const columns=[...payColumns.slice(0,4),{key:'amount',label:'Run amount',render:row=>row.paidOn
     ?money(row.amount,row.currency)
-    :future?money(row.amount??row.baseSalary,row.currency)
+    :future||!canRun?money(row.amount??row.baseSalary,row.currency)
     :<div className="flex w-full max-w-40 items-center gap-2">
       <Input type="number" inputMode="decimal" min="0" max="99999999999999.99" step="0.01"
         aria-label={`Run amount for ${row.name} (${row.currency})`} aria-invalid={!validAmount(amountFor(row))}
@@ -212,8 +212,8 @@ function PayRun({query,month,setMonth}){
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <PayrollMonth month={month} onChange={setMonth}/>
-          <Button icon={Check} className="!border-emerald-700 !bg-emerald-700 !text-white hover:!bg-emerald-800"
-            disabled={future||query.loading||!!query.error||!pending.length||incomplete>0} onClick={prepareRun}>Run Pay</Button>
+          {canRun&&<Button icon={Check} className="!border-emerald-700 !bg-emerald-700 !text-white hover:!bg-emerald-800"
+            disabled={future||query.loading||!!query.error||!pending.length||incomplete>0} onClick={prepareRun}>Run Pay</Button>}
         </div>
       </div>
       {future&&<p role="status" className="text-sm text-slate-600">Future payroll preview. Run Pay becomes available when this month starts.</p>}
@@ -254,17 +254,19 @@ const headings={
 
 export default function EmployeePayroll({view}){
   const {admin,user,can}=useAuth();
+  const canReadPayroll=can('PAYROLL:READ');
+  const canRun=can('PAYROLL:READ','PAYROLL:UPDATE');
   const canReadLeave=can('LEAVE_REVIEW:READ');
   const canReview=can('LEAVE_REVIEW:READ','LEAVE_REVIEW:UPDATE');
   const current=view||(admin?'pay':'myLeave');
   const [month,setMonth]=useState(()=>today().slice(0,7));
-  const payroll=useQuery(signal=>get(`${path}/run`,{month},signal),`payroll:${user.id}:${month}`,admin&&current==='pay');
+  const payroll=useQuery(signal=>get(`${path}/run`,{month},signal),`payroll:${user.id}:${month}`,canReadPayroll&&current==='pay');
   const leave=useQuery(signal=>get(`${path}/leave`,undefined,signal),`payroll-leave:${user.id}`,canReadLeave&&current==='leave',30000);
   const [title,description]=headings[current];
   return <div className="space-y-4">
     <PageHeader title={title} description={description}/>
-    {admin&&current==='pay'&&<PayRun key={month} query={payroll} month={month} setMonth={setMonth}/>}
+    {canReadPayroll&&current==='pay'&&<PayRun key={month} canRun={canRun} query={payroll} month={month} setMonth={setMonth}/>}
     {canReadLeave&&current==='leave'&&<LeaveApprovals query={leave} onReview={leave.reload} canReview={canReview}/>}
-    {(current==='myPayroll'||current==='myLeave')&&<MyWorkspace key={current} view={current}/>}
+    {(current==='myPayroll'||current==='myLeave')&&can('EMPLOYEE_SELF:READ')&&<MyWorkspace key={current} view={current}/>}
   </div>;
 }

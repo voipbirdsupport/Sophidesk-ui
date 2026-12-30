@@ -58,7 +58,7 @@ function TodoEditor({row,edit,onClose,onDone}){
 }
 
 export default function Todos(){
-  const {user,admin}=useAuth();
+  const {user,admin,can}=useAuth();
   const [params,setParams]=useSearchParams();
   const completed=params.get('completed')==='true';
   const pager=usePage();
@@ -87,7 +87,7 @@ export default function Todos(){
   return <div className="space-y-4">
     <PageHeader title="To-do" description="Personal and shared tasks">
       <Button variant="secondary" icon={RefreshCw} onClick={query.reload}>Refresh</Button>
-      <Button icon={Plus} onClick={()=>setEditor({})}>New to-do</Button>
+      {can('TODOS:CREATE')&&<Button icon={Plus} onClick={()=>setEditor({})}>New to-do</Button>}
     </PageHeader>
     {mutation.error&&<ErrorState error={mutation.error}/>}
     <DataTable bulkDelete={admin?{remove:row=>del(`/todos/${row.id}`),label:row=>row.title,detail:'This permanently deletes the selected to-dos and clears their assignments.'}:undefined}
@@ -113,9 +113,9 @@ export default function Todos(){
           <IconButton icon={Pencil} title="Edit to-do" onClick={()=>setEditor({row,edit:true})}/>
           <IconButton icon={Trash2} title="Delete to-do" onClick={()=>{deletion.clear();setRemoving(row);}}/>
         </>}
-        {!admin&&row.creatorId===user.id&&<IconButton icon={Users} title="Assign users" onClick={()=>setEditor({row})}/>}
-        <IconButton icon={row.completed?RotateCcw:Check} title={row.completed?'Reopen':'Complete'}
-          disabled={mutation.busy} onClick={()=>toggle(row)}/>
+        {!admin&&can('TODOS:UPDATE')&&row.creatorId===user.id&&<IconButton icon={Users} title="Assign users" onClick={()=>setEditor({row})}/>}
+        {can('TODOS:UPDATE')&&<IconButton icon={row.completed?RotateCcw:Check} title={row.completed?'Reopen':'Complete'}
+          disabled={mutation.busy} onClick={()=>toggle(row)}/>}
       </>}
     />
     {editor&&<TodoEditor row={editor.row} edit={editor.edit} onClose={()=>setEditor(null)} onDone={()=>{

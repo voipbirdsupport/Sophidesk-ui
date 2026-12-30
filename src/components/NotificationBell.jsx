@@ -15,7 +15,7 @@ export default function NotificationBell(){
  const {user,sessionId,can}=useAuth();const nav=useNavigate();const location=useLocation();
  const allowed=can('TICKETS:READ'),taskAllowed=can('TICKETS:READ','TASKS:READ');
  const q=useQuery(s=>api.list(s),`assignment-notifications:${sessionId}:${user?.id}`,allowed,5000);
- const todos=useQuery(s=>todoApi.list(s),`todo-notifications:${sessionId}:${user?.id}`,!!user,5000);
+ const todos=useQuery(s=>todoApi.list(s),`todo-notifications:${sessionId}:${user?.id}`,can('TODOS:READ'),5000);
  const features=useWorkspaceFeatures().data;
  const leaveAllowed=features?.EMPLOYEES===true&&can('LEAVE_REVIEW:READ');
  const leave=useQuery(pendingLeaveAlerts,`pending-leave:${sessionId}:${user?.id}`,leaveAllowed,10000);

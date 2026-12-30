@@ -21,7 +21,7 @@ function Session({ticket}){
   const frame=useRef(null);
   const viewer=useRef(null);
   const start=useMutation(),send=useMutation();
-  const enabled=can('INBOX:READ','INBOX:CREATE','TICKETS:READ')&&activeTicket(ticket);
+  const enabled=can('ASSIST:CREATE','INBOX:READ','INBOX:CREATE','TICKETS:READ')&&activeTicket(ticket);
   const destinations=useQuery(s=>inbox.targets(ticket.id,s),'assist:'+ticket.id+':targets',enabled&&ready);
   const choices=(destinations.data||[]).filter(x=>x.replyWindowOpen&&!x.recipient?.startsWith('group:'));
   const recipient=choices.find(x=>x.inboundEventId===target);

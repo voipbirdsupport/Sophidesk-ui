@@ -1,6 +1,7 @@
 import {useEffect,useId,useState} from 'react';
 import {ChevronDown,Coins,Eye,FileText,Pencil,Plus,Trash2,Landmark} from 'lucide-react';
 import api from '../services/apiClient';
+import {useAuth} from '../auth/AuthProvider';
 import {del,get,post,put} from '../services/helpers';
 import {useDepartments} from '../hooks/useDirectory';
 import {useQuery} from '../hooks/useQuery';
@@ -160,7 +161,7 @@ function EmployeeEditor({row,close,saved}){
     </>}/>;
 }
 
-function SalaryIncrements({row,close,saved}){
+function SalaryIncrements({row,close,saved,editable}){
   const path=`/employees/${row.id}/salary-increments`;
   const query=useQuery(signal=>get(path,undefined,signal),path);
   const mutation=useMutation();
@@ -169,7 +170,7 @@ function SalaryIncrements({row,close,saved}){
   const [amount,setAmount]=useState('');
   const [effectiveOn,setEffectiveOn]=useState(lastDay);
   const salary=row.details.salary;
-  const canAdd=salary!=null&&row.details.joinedOn<=lastDay;
+  const canAdd=editable&&salary!=null&&row.details.joinedOn<=lastDay;
   const pay=(value,currency)=>`${currency} ${Number(value).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   return <Modal title={`Salary increments · ${row.details.name}`} wide onClose={close} busy={mutation.busy}>
     <div className="space-y-4">
@@ -210,7 +211,7 @@ function SalaryIncrements({row,close,saved}){
   </Modal>;
 }
 
-function Documents({row,close}){
+function Documents({row,close,editable}){
   const query=useQuery(signal=>get(`/employees/${row.id}/documents`,undefined,signal),`employee-documents:${row.id}`);
   const mutation=useMutation();
   const [file,setFile]=useState(null);
@@ -236,10 +237,10 @@ function Documents({row,close}){
   }
   return <Modal title={`Documents · ${row.details.name}`} onClose={close} busy={mutation.busy}>
     {mutation.error&&<ErrorState error={mutation.error}/>}
-    <form onSubmit={upload} className="my-3 flex flex-wrap items-end gap-2">
+    {editable&&<form onSubmit={upload} className="my-3 flex flex-wrap items-end gap-2">
       <Field label="Employee document" hint="PDF, PNG or JPEG up to 5 MB."><Input key={inputKey} type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e=>setFile(e.target.files?.[0]||null)}/></Field>
       <Button type="submit" busy={mutation.busy} disabled={!file}>Upload</Button>
-    </form>
+    </form>}
     <QueryState query={query}>
       <ul className="divide-y divide-slate-100">
         {query.data?.map(item=><li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -305,6 +306,9 @@ function EmployeeBankDetails({row,close}){
 }
 
 export default function Employees(){
+  const {can}=useAuth();
+  const editable=can('EMPLOYEES:UPDATE');
+  const removable=can('EMPLOYEES:DELETE');
   const query=useQuery(signal=>get('/employees',undefined,signal),'employees');
   const [editor,setEditor]=useState(null);
   const [view,setView]=useState(null);
@@ -317,9 +321,9 @@ export default function Employees(){
     [details.name,details.department,details.jobTitle,details.email].join(' '));
   return <div className="space-y-4">
     <PageHeader title="Employee Management" description="Employee records, payroll details and documents">
-      <Button icon={Plus} onClick={()=>setEditor({})}>Add employee</Button>
+      {can('EMPLOYEES:CREATE')&&<Button icon={Plus} onClick={()=>setEditor({})}>Add employee</Button>}
     </PageHeader>
-    <DataTable bulkDelete={{remove:row=>del(`/employees/${row.id}?version=${row.version}`),label:row=>row.details.name,detail:'Selected employees will be unlinked and removed from the employee list. Historical records are retained.'}} query={query} rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} emptyTitle="No matching employees" emptyDetail="Add an employee or change the search."
+    <DataTable bulkDelete={removable?{remove:row=>del(`/employees/${row.id}?version=${row.version}`),label:row=>row.details.name,detail:'Selected employees will be unlinked and removed from the employee list. Historical records are retained.'}:undefined} query={query} rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} emptyTitle="No matching employees" emptyDetail="Add an employee or change the search."
       toolbar={<div className="w-full sm:max-w-sm"><Input aria-label="Search employees" placeholder="Search employees"
         value={table.search} onChange={event=>table.setSearch(event.target.value)}/></div>}
       columns={[
@@ -331,10 +335,10 @@ export default function Employees(){
       ]}
       actions={row=><>
         <IconButton icon={Eye} title="View employee" onClick={()=>setView(row)}/>
-        <IconButton icon={Pencil} title="Edit employee" onClick={()=>setEditor({row})}/>
+        {editable&&<IconButton icon={Pencil} title="Edit employee" onClick={()=>setEditor({row})}/>}
         <IconButton icon={Coins} title="Salary increments" onClick={()=>setSalary(row)}/>
         <IconButton icon={FileText} title="Documents" onClick={()=>setDocs(row)}/>
-        <IconButton icon={Trash2} title="Delete employee" onClick={()=>{deletion.clear();setRemoving(row);}}/>
+        {removable&&<IconButton icon={Trash2} title="Delete employee" onClick={()=>{deletion.clear();setRemoving(row);}}/>}
       </>}
     />
     {view&&<EmployeeDetails row={view} close={()=>setView(null)} showBank={()=>{setBank(view);setView(null);}}/>}
@@ -346,7 +350,7 @@ export default function Employees(){
         query.reload();
       },'Employee deleted')}/>}
     {editor&&<EmployeeEditor row={editor.row} close={()=>setEditor(null)} saved={query.reload}/>}
-    {salary&&<SalaryIncrements row={salary} close={()=>setSalary(null)} saved={query.reload}/>}
-    {docs&&<Documents row={docs} close={()=>setDocs(null)}/>}
+    {salary&&<SalaryIncrements editable={editable} row={salary} close={()=>setSalary(null)} saved={query.reload}/>}
+    {docs&&<Documents editable={editable} row={docs} close={()=>setDocs(null)}/>}
   </div>;
 }

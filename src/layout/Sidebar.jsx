@@ -6,8 +6,8 @@ import {routeAllowed} from '../utils/permissions';
 import {navGroups} from '../utils/navigation';
 import {useWorkspaceFeatures} from '../features/WorkspaceFeatures';
 
-export default function Sidebar({collapsed,mobileOpen,close}) {
-  const {user,admin}=useAuth();
+export default function Sidebar({collapsed,mobileOpen,close,attendanceOnly=false}) {
+  const {user,admin,can}=useAuth();
   const features=useWorkspaceFeatures().data;
   const {pathname}=useLocation();
   const current=navGroups.find(g=>g.items.some(item=>item.path===pathname||pathname.startsWith(item.path+'/')))?.name;
@@ -33,7 +33,8 @@ export default function Sidebar({collapsed,mobileOpen,close}) {
       </div>
       <nav className="min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-2 py-4">
         {navGroups.map(group=>{
-          const items=group.items.filter(item=>!(item.agentOnly&&admin)&&routeAllowed(user,item)&&(!(item.feature||group.feature)||features?.[item.feature||group.feature]===true));
+          const items=group.items.filter(item=>(!attendanceOnly||item.path==='/attendance')&&!(item.agentOnly&&admin)&&routeAllowed(user,item)&&
+            (!item.anyPermission||item.anyPermission.some(permission=>can(permission)))&&(!(item.feature||group.feature)||features?.[item.feature||group.feature]===true));
           if(!items.length) return null;
           const props={items,collapsed,close};
           if(group.icon||group.name==='Sales'||(short&&group.name==='Administration')){
