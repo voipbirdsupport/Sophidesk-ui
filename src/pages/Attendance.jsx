@@ -29,17 +29,46 @@ function locate(){
 }
 
 function OfficeEditor({office,close,saved}){
+  const [locating,setLocating]=useState(false);
+  const [locationError,setLocationError]=useState('');
+  const [accuracy,setAccuracy]=useState(null);
+
+  async function useCurrentLocation(setForm){
+    setLocating(true);
+    setLocationError('');
+    setAccuracy(null);
+    try {
+      const {latitude,longitude,accuracy}=await locate();
+      setForm(form=>({...form,latitude,longitude}));
+      setAccuracy(Math.round(accuracy));
+    } catch(error) {
+      setLocationError(error.message);
+    } finally {
+      setLocating(false);
+    }
+  }
+
   return <RecordEditor title="Office hours and location"
     description="Times are in GST. For forgotten clock-outs, work time is capped at office closing time or midnight, whichever comes first."
     initial={{opensAt:time(office.opensAt),closesAt:time(office.closesAt),latitude:office.latitude??'',
-      longitude:office.longitude??'',radiusMeters:office.radiusMeters??150}} onClose={close} onDone={saved}
+      longitude:office.longitude??'',radiusMeters:office.radiusMeters??150}} onClose={close} onDone={saved} disabled={locating}
     onSave={form=>put('/attendance/office',{...form,latitude:form.latitude===''?null:Number(form.latitude),
       longitude:form.longitude===''?null:Number(form.longitude)})}
-    render={(form,set)=><div className="grid gap-3 sm:grid-cols-2">
+    render={(form,set,setForm)=><div className="grid gap-3 sm:grid-cols-2">
       <Field label="Office opens" required><Input required type="time" value={form.opensAt} onChange={e=>set('opensAt',e.target.value)}/></Field>
       <Field label="Office closes" required><Input required type="time" value={form.closesAt} onChange={e=>set('closesAt',e.target.value)}/></Field>
-      <Field label="Office latitude"><Input type="number" min="-90" max="90" step="any" value={form.latitude} onChange={e=>set('latitude',e.target.value)}/></Field>
-      <Field label="Office longitude"><Input type="number" min="-180" max="180" step="any" value={form.longitude} onChange={e=>set('longitude',e.target.value)}/></Field>
+      <div className="space-y-2 sm:col-span-2">
+        <Button type="button" variant="secondary" icon={MapPin} busy={locating} onClick={()=>useCurrentLocation(setForm)}>
+          Use current location
+        </Button>
+        <p className="text-sm text-slate-500">Capture your location while at the office, then review the coordinates before saving.</p>
+        {locationError&&<p role="alert" className="text-sm text-red-700">{locationError}</p>}
+        {accuracy!==null&&<p role="status" className="text-sm text-slate-600">
+          Reported accuracy: ±{accuracy} m.{accuracy>Number(form.radiusMeters)&&' This exceeds the office radius. Try again on a device with precise location.'}
+        </p>}
+      </div>
+      <Field label="Office latitude"><Input type="number" min="-90" max="90" step="any" value={form.latitude} disabled={locating} onChange={e=>{set('latitude',e.target.value);setAccuracy(null);}}/></Field>
+      <Field label="Office longitude"><Input type="number" min="-180" max="180" step="any" value={form.longitude} disabled={locating} onChange={e=>{set('longitude',e.target.value);setAccuracy(null);}}/></Field>
       <Field label="Office radius (meters)" required><Input type="number" required min="10" max="10000" value={form.radiusMeters} onChange={e=>set('radiusMeters',e.target.value)}/></Field>
     </div>}/>;
 }
