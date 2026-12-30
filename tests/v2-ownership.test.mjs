@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
 test('assignment dropdown is admin-only and uses versioned backend assignment',()=>{
- assert.match(read('pages/Tickets.jsx'),/admin\?\[\{key:'assign'/);
+ assert.match(read('pages/Tickets.jsx'),/canAssign\?\[\{key:'assign'/);
  assert.match(read('components/InlineAssignment.jsx'),/tickets.assign\(ticket.id/);
  assert.match(read('components/InlineAssignment.jsx'),/version:ticket.version/);
 });

@@ -1,8 +1,8 @@
 import {useState} from 'react';
 import {CheckCheck,ChevronLeft,ChevronRight,Eye,Plus,RefreshCw} from 'lucide-react';
-import {Link} from 'react-router-dom';
+import {Link,useSearchParams} from 'react-router-dom';
 import {useAuth} from '../auth/AuthProvider';
-import {get} from '../services/helpers';
+import {get,patch,post} from '../services/helpers';
 import {reminders,tasks,tickets} from '../services/ticketService';
 import {usePage,useQuery} from '../hooks/useQuery';
 import {useMutation} from '../hooks/useMutation';
@@ -20,7 +20,7 @@ const todayGST=()=>dubaiInput(Date.now()).slice(0,10);
 const ticketPath=id=>`/tickets/${id}?tab=tasks`;
 
 const columns=[
-  {key:'title',label:'Reminder / task',render:r=><Link to={ticketPath(r.ticketId)} className="block max-w-xs font-semibold text-ink hover:text-brand-700"><span className="break-words">{r.title}</span><span className="mt-1 block text-xs font-normal text-slate-500">Ticket {shortId(r.ticketId)}</span></Link>},
+  {key:'title',label:'Reminder / task',render:r=>r.ticketId?<Link to={ticketPath(r.ticketId)} className="block max-w-xs font-semibold text-ink hover:text-brand-700"><span className="break-words">{r.title}</span><span className="mt-1 block text-xs font-normal text-slate-500">Ticket {shortId(r.ticketId)}</span></Link>:<strong className="break-words">{r.title}</strong>},
   {key:'priority',label:'Priority',render:r=><StatusBadge value={r.priority}/>},
   {key:'due',label:'State',render:r=><StatusBadge value={r.overdue?'OVERDUE':new Date(r.reminderAt).getTime()<=Date.now()?'OPEN':'UPCOMING'}/>},
   {key:'departmentId',label:'Department',render:departmentLabel},
@@ -86,23 +86,24 @@ function Calendar({month,today,selected,counts,onMonth,onDay,onToday}){
   </Panel>;
 }
 
-function ReminderEditor({date,user,admin,onClose,onDone}){
+function ReminderEditor({date,user,admin,ticket,onClose,onDone}){
   const [page,setPage]=useState(0);
-  const [selected,setSelected]=useState(null);
+  const [selected,setSelected]=useState(ticket||null);
   const q=useQuery(signal=>tickets.list({range:'all',statusGroup:'ACTIVE',assignedUserId:admin?undefined:user.id,page,size:25},signal),`reminder-ticket-options:${user.id}:${page}`);
   const rows=q.data?.content||[];
   const options=selected&&!rows.some(ticket=>ticket.id===selected.id)?[selected,...rows]:rows;
   const current=dubaiInput(Date.now()+15*60000);
-  return <RecordEditor title="Add reminder" description="Creates a follow-up task on an active ticket. Times are Gulf Standard Time."
-    initial={{ticketId:'',title:'',at:date===current.slice(0,10)?current:date+'T09:00'}}
-    saveLabel="Add reminder" message="Reminder added" onClose={onClose} onDone={onDone} disabled={!selected}
+  return <RecordEditor title="Add reminder" description="Schedule a personal reminder or attach it to an active ticket. Times are in GST."
+    initial={{ticketId:ticket?.id||'',title:'',at:date===current.slice(0,10)?current:date+'T09:00'}}
+    saveLabel="Add reminder" message="Reminder added" onClose={onClose} onDone={onDone}
     onSave={form=>{
       const title=form.title.trim();
       if(!title)throw new Error('Enter a reminder title.');
+      if(!form.ticketId)return post('/task-reminders',{title,remindAt:utcInstant(form.at)});
       return tasks.create(form.ticketId,{title,assignedUserId:admin?(selected.assignedUserId||null):user.id,remindAt:utcInstant(form.at)});
     }}
     render={(form,set)=><>
-      <Field label="Active ticket" required><Select required placeholder={q.loading?'Loading tickets…':'Select a ticket'} value={form.ticketId}
+      <Field label="Active ticket (optional)"><Select placeholder={q.loading?'Loading tickets…':'No ticket'} value={form.ticketId}
         options={options.map(ticket=>({value:ticket.id,label:`${shortId(ticket.id)} · ${ticket.subject}`}))}
         onChange={event=>{const id=event.target.value;set('ticketId',id);setSelected(options.find(ticket=>ticket.id===id)||null);}}/></Field>
       {(page>0||(q.data?.totalPages||0)>1)&&<div className="flex gap-2">
@@ -117,7 +118,11 @@ function ReminderEditor({date,user,admin,onClose,onDone}){
 }
 
 export default function Reminders(){
-  const {user,admin,can}=useAuth();
+  const {user,admin:superAdmin,can}=useAuth();
+  const admin=superAdmin||user.authorities?.includes('ROLE_ADMIN');
+  const [params,setParams]=useSearchParams();
+  const ticketId=params.get('ticket');
+  const ticket=useQuery(()=>tickets.get(ticketId),`reminder-ticket:${ticketId}`,!!ticketId);
   const pager=usePage();
   const today=todayGST();
   const [month,setMonth]=useState(()=>todayGST().slice(0,7));
@@ -147,7 +152,12 @@ export default function Reminders(){
       <Button variant="secondary" icon={RefreshCw} onClick={refresh}>Refresh</Button>
       {mayCreate&&<Button icon={Plus} onClick={()=>setAdding(selected||today)}>Add reminder</Button>}
     </PageHeader>
-    <Calendar month={month} today={today} selected={selected} counts={calendar.data} onMonth={changeMonth} onDay={showDay} onToday={()=>showDay(today)}/>
+    <Calendar month={month} today={today} selected={selected} counts={calendar.data} onMonth={changeMonth} onDay={day=>{showDay(day);if(ticket.data&&mayCreate)setAdding(day);}} onToday={()=>showDay(today)}/>
+    {ticket.error&&<ErrorState error={ticket.error} onRetry={ticket.reload}/>}
+    {ticket.data&&<Panel className="flex flex-wrap items-center justify-between gap-2 p-3">
+      <p>Reminder for <strong>{ticket.data.subject}</strong>. Select a date on the calendar.</p>
+      <Button variant="secondary" onClick={()=>setParams({})}>Clear ticket</Button>
+    </Panel>}
     {calendar.error&&<ErrorState error={calendar.error} onRetry={calendar.reload}/>}
     {mutation.error&&<ErrorState error={mutation.error}/>}
     <DataTable query={q} pager={pager} rowKey="taskId" columns={columns}
@@ -158,10 +168,10 @@ export default function Reminders(){
         {selected&&mayCreate&&<Button variant="secondary" icon={Plus} onClick={()=>setAdding(selected)}>Add on selected day</Button>}
       </div>}
       actions={r=><>{can('TASKS:UPDATE')&&(admin||!r.assignedUserId||r.assignedUserId===user.id)&&new Date(r.reminderAt).getTime()<=Date.now()&&
-        <IconButton icon={CheckCheck} title="Acknowledge reminder" disabled={mutation.busy} onClick={()=>mutation.run(()=>reminders.ack(r.ticketId,r.taskId,r.version),()=>{pager.reset();refresh();},'Reminder acknowledged')}/>}
-        <Link to={ticketPath(r.ticketId)} aria-label="Open task ticket" title="Open task ticket" className="inline-flex rounded-md p-2 text-slate-600 hover:bg-slate-100"><Eye size={16}/></Link>
+        <IconButton icon={CheckCheck} title="Acknowledge reminder" disabled={mutation.busy} onClick={()=>mutation.run(()=>r.ticketId?reminders.ack(r.ticketId,r.taskId,r.version):patch(`/task-reminders/${r.taskId}/acknowledge`),()=>{pager.reset();refresh();},'Reminder acknowledged')}/>}
+        {r.ticketId&&<Link to={ticketPath(r.ticketId)} aria-label="Open task ticket" title="Open task ticket" className="inline-flex rounded-md p-2 text-slate-600 hover:bg-slate-100"><Eye size={16}/></Link>}
       </>}
       emptyTitle="No matching reminders" emptyDetail="Scheduled reminders appear here when available."/>
-    {adding&&<ReminderEditor date={adding} user={user} admin={admin} onClose={()=>setAdding('')} onDone={task=>{showDay(dubaiInput(task.remindAt).slice(0,10)||adding);refresh();}}/>}
+    {adding&&<ReminderEditor date={adding} user={user} admin={admin} ticket={ticket.data} onClose={()=>setAdding('')} onDone={task=>{showDay(dubaiInput(task.remindAt).slice(0,10)||adding);refresh();}}/>}
   </div>;
 }

@@ -4,7 +4,7 @@ import {tickets} from '../services/ticketService';
 import {Select,inputClass,ErrorState} from '../reusable/UI';
 import {activeTicket} from '../utils/format';
 export default function InlineAssignment({ticket,onAssigned}){
- const options=useAssignmentOptions(ticket.departmentId,activeTicket(ticket));
+ const options=useAssignmentOptions(ticket.departmentId,activeTicket(ticket),true);
  const mutation=useMutation();const current=ticket.assignedUserId||'';
  if(!activeTicket(ticket))return <span className="text-xs text-slate-400">—</span>;
  const choices=current&&!options.options.some(x=>x.value===current)?[{value:current,label:ticket.assignedUserName||'Current owner'},...options.options]:options.options;

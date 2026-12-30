@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Clock,MapPin,Pencil,RefreshCw,Settings} from 'lucide-react';
+import {Clock,MapPin,Pencil,RefreshCw,Settings,Unlock} from 'lucide-react';
 import {useOutletContext} from 'react-router-dom';
 import {useAuth} from '../auth/AuthProvider';
 import {useQuery} from '../hooks/useQuery';
@@ -111,11 +111,13 @@ function ClockPanel({data,reload,canClock}){
         <div className="rounded-lg bg-slate-50 p-3"><dt className="text-sm text-slate-500">Worked time</dt><dd className="font-semibold tabular-nums">{duration(elapsedWork)}</dd></div>
         <div className="rounded-lg bg-slate-50 p-3"><dt className="text-sm text-slate-500">Break time</dt><dd className="font-semibold tabular-nums">{duration(elapsedBreak)}</dd></div>
       </dl>}
+      {!onDuty&&data.clockedInToday&&data.canClockIn===false&&!data.approvedLeave&&
+        <p className="text-sm text-slate-600">You already clocked out today. Ask an attendance reviewer to allow another clock-in.</p>}
       {open?.shift.status==='ABSENT'&&<p className="text-sm text-amber-800">{open.shift.statusReason||'Marked absent'}</p>}
       {canClock&&<p className="text-sm text-slate-600">Clocking in more than 30 minutes after the configured office start time marks you Absent. Your clock actions share your location with authorized attendance reviewers.</p>}
       {mutation.error&&<ErrorState error={mutation.error}/>}
       {canClock&&<div className="flex flex-wrap gap-2">
-        {!onDuty&&<Button icon={Clock} disabled={mutation.busy||data.approvedLeave} onClick={()=>act('CLOCK_IN')}>Clock in</Button>}
+        {!onDuty&&!fresh?.shift.endedAt&&data.canClockIn!==false&&<Button icon={Clock} disabled={mutation.busy||data.approvedLeave} onClick={()=>act('CLOCK_IN')}>Clock in</Button>}
         {onDuty&&<>
           <Button disabled={mutation.busy} onClick={()=>act(onBreak?'RESUME':'BREAK')}>{onBreak?'Resume work':'Start break'}</Button>
           <Button variant="secondary" disabled={mutation.busy} onClick={()=>act('CLOCK_OUT')}>Clock out</Button>
@@ -176,6 +178,7 @@ function Reports({canManage}){
   const [filter,setFilter]=useState('');
   const [selected,setSelected]=useState(null);
   const [statusEditor,setStatusEditor]=useState(null);
+  const [reentry,setReentry]=useState(null);
   const [view,setView]=useState('employees');
   const [order,setOrder]=useState('most');
   const fromMs=Date.parse(dates.from),toMs=Date.parse(dates.to);
@@ -211,6 +214,8 @@ function Reports({canManage}){
           actions={row=><>
             {row.events.length>0&&<IconButton icon={MapPin} title="View attendance map" onClick={()=>setSelected(row)}/>}
             {canManage&&<IconButton icon={Pencil} title="Change attendance status" onClick={()=>setStatusEditor(row)}/>}
+            {canManage&&row.shift.endedAt&&dubaiInput(row.shift.startedAt).slice(0,10)===today()&&
+              <IconButton icon={Unlock} title="Allow another clock-in today" onClick={()=>setReentry(row)}/>}
           </>}/>}
     </QueryState>}
     {statusEditor&&<RecordEditor title={`Attendance status · ${statusEditor.shift.employee}`}
@@ -222,6 +227,12 @@ function Reports({canManage}){
           value={form.status} onChange={e=>set('status',e.target.value)}/></Field>
         <Field label="Reason" required><Textarea required maxLength={500} value={form.reason} onChange={e=>set('reason',e.target.value)}/></Field>
       </>}/>}
+    {reentry&&<RecordEditor title={`Allow another clock-in · ${reentry.shift.employee}`}
+      description="Allows one more clock-in today."
+      initial={{reason:''}} onClose={()=>setReentry(null)} onDone={query.reload}
+      onSave={form=>post(`/attendance/shifts/${reentry.shift.id}/allow-clock-in`,form)}
+      render={(form,set)=><Field label="Reason" required><Textarea required maxLength={500}
+        value={form.reason} onChange={e=>set('reason',e.target.value)}/></Field>}/>}
     {selected&&<ShiftLocations row={selected} close={()=>setSelected(null)}/>}
   </section>;
 }

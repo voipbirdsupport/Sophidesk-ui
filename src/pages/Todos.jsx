@@ -103,6 +103,7 @@ export default function Todos(){
           <strong className="break-words">{row.title}</strong>
           {row.notes&&<p className="mt-1 whitespace-pre-wrap break-words text-sm font-normal text-slate-600">{row.notes}</p>}
         </div>},
+        {key:'creatorName',label:'Created by',render:row=>row.creatorName||'—'},
         {key:'dueOn',label:'Due date',cellClass:'whitespace-nowrap tabular-nums'},
         {key:'assignees',label:'Assigned users',render:row=>row.assignees.length?<div className="flex flex-wrap gap-1">
           {row.assignees.map(person=><span key={person.id} className="rounded-full bg-slate-100 px-2 py-1 text-xs">{person.name}</span>)}
