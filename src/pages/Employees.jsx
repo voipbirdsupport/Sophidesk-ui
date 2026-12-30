@@ -282,7 +282,7 @@ export default function Employees(){
     <PageHeader title="Employee Management" description="Employee records, payroll details and documents">
       <Button icon={Plus} onClick={()=>setEditor({})}>Add employee</Button>
     </PageHeader>
-    <DataTable query={query} rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} emptyTitle="No matching employees" emptyDetail="Add an employee or change the search."
+    <DataTable bulkDelete={{remove:row=>del(`/employees/${row.id}?version=${row.version}`),label:row=>row.details.name,detail:'Selected employees will be unlinked and removed from the employee list. Historical records are retained.'}} query={query} rows={table.rows} pager={table.pager} pageInfo={table.pageInfo} emptyTitle="No matching employees" emptyDetail="Add an employee or change the search."
       toolbar={<div className="w-full sm:max-w-sm"><Input aria-label="Search employees" placeholder="Search employees"
         value={table.search} onChange={event=>table.setSearch(event.target.value)}/></div>}
       columns={[

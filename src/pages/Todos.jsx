@@ -90,7 +90,7 @@ export default function Todos(){
       <Button icon={Plus} onClick={()=>setEditor({})}>New to-do</Button>
     </PageHeader>
     {mutation.error&&<ErrorState error={mutation.error}/>}
-    <DataTable
+    <DataTable bulkDelete={admin?{remove:row=>del(`/todos/${row.id}`),label:row=>row.title,detail:'This permanently deletes the selected to-dos and clears their assignments.'}:undefined}
       query={query} pager={pager}
       emptyTitle={completed?'No completed to-dos':'No open to-dos'}
       emptyDetail={completed?'Completed tasks will appear here.':'Create a to-do to get started.'}
