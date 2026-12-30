@@ -161,7 +161,7 @@ function EmployeeTimeRanking({rows,order,setOrder}){
     ]}/>;
 }
 
-const workLocation={IN_OFFICE:'In Office',OUT_OF_OFFICE:'Out of Office',UNKNOWN:'Unknown'};
+const workLocation={IN_OFFICE:'In Office',OUT_OF_OFFICE:'Out of Office',UNCERTAIN:'Location uncertain',UNKNOWN:'Unknown'};
 const shiftColumns=[
   {key:'employee',label:'Employee',render:row=><strong>{row.shift.employee}</strong>},
   {key:'startedAt',label:'Clock in (GST)',render:row=>dateTime(row.shift.startedAt)},
@@ -260,6 +260,9 @@ function ShiftLocations({row:{shift,events},close}){
           referrerPolicy="no-referrer" className="h-64 w-full rounded-lg border border-slate-200"/>}
         <p className="break-words text-sm text-slate-600">Lat {point.latitude.toFixed(6)}, Lon {point.longitude.toFixed(6)} · ±{Math.round(point.accuracy)} m</p>
       </>}
+      {shift.officeLocation==='UNCERTAIN'&&<p className="text-sm text-amber-800">
+        The clock-in location could be inside or outside the office radius. A more precise location reading is needed.
+      </p>}
       {shift.autoClosedAt&&<p className="text-sm text-slate-600">Auto clock-out processed for {dateTime(shift.autoClosedAt)} GST.</p>}
       {shift.statusReason&&<p className="break-words text-sm text-slate-600">{shift.statusReason}</p>}
     </div>
