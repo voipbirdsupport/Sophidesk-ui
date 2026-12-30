@@ -83,7 +83,7 @@ function ClockPanel({data,reload,canClock}){
         <div className="rounded-lg bg-slate-50 p-3"><dt className="text-sm text-slate-500">Break time</dt><dd className="font-semibold tabular-nums">{duration(elapsedBreak)}</dd></div>
       </dl>}
       {open?.shift.status==='ABSENT'&&<p className="text-sm text-amber-800">{open.shift.statusReason||'Marked absent'}</p>}
-      {canClock&&<p className="text-sm text-slate-600">Clock-in after the 30-minute grace period is marked Absent. Your clock actions share your location with authorized attendance reviewers.</p>}
+      {canClock&&<p className="text-sm text-slate-600">Clocking in more than 30 minutes after the configured office start time marks you Absent. Your clock actions share your location with authorized attendance reviewers.</p>}
       {mutation.error&&<ErrorState error={mutation.error}/>}
       {canClock&&<div className="flex flex-wrap gap-2">
         {!onDuty&&<Button icon={Clock} disabled={mutation.busy||data.approvedLeave} onClick={()=>act('CLOCK_IN')}>Clock in</Button>}
