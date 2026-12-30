@@ -53,7 +53,22 @@ apiClient.interceptors.response.use(response=>{if(response.config._sessionId!==g
   const config=error.config,current=getSession();
   if(!config||!current||config._sessionId!==current.id)throw error;
   if(error.response?.status!==401||config.url==='/auth/change-password')throw error;
-  if(config._retried){if(current.revision===config._revision)clearSession(current.id);throw error;}
+  if(config._retried){
+    if(current.revision===config._revision){
+      if(config.url==='/auth/me'){
+        clearSession(current.id);
+      }else{
+        // A feature endpoint can reject access while the session itself is still valid.
+        try{await raw.get('/auth/me',{headers:sessionHeaders(current.id)});}
+        catch(sessionError){
+          const latest=getSession();
+          if(sessionError.response?.status===401&&latest?.id===current.id&&latest.revision===current.revision)
+            clearSession(current.id);
+        }
+      }
+    }
+    throw error;
+  }
   config._retried=true;
   await refreshSession({id:config._sessionId,revision:config._revision});
   if(getSession()?.id!==config._sessionId)throw cancelled();
